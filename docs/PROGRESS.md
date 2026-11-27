@@ -24,5 +24,11 @@
 - `lib/rules.ts`: offline rule engine. `lib/safety.ts`: hardcoded safety rules. `lib/reminders.ts`: quiet hours, skip if already logged, suggestions learned from routines. `lib/demo.ts`: Maya. `lib/assistant.ts`: turn orchestration, briefing, check-in reflection, doctor summary, visit prep, proactive messages.
 - `/debug` verified: Maya seeds 230 logs, regex extraction is correct, context is about 793 tokens, suggestions are learned.
 
+## Phase 4: App ✅
+- `components/app/KinApp.tsx`: phone column on desktop, tabs, overlay stack, reminder ticker (1 min), offline banner, reminder banner with "Taken".
+- Onboarding (4 pages, including "Try the demo" and on-device init with progress), Home (Kin peeks over the briefing and speaks first, TIR ring, meds checklist, water, next appointment, quick actions), Chat (streaming, thinking, chips, source badge, safety card, suggestions, proactive), Meds (status timeline Scheduled → Reminder sent → Taken, streak, weekly bars, editor), Calendar (week/month, add, detail + Prep with Kin), Log (timeline + Quick add with a safety check), Check-in (reflection), Doctor summary (assembles section by section, share and print, labeled source), Memory (edit, pin, delete, add), You (AI mode, device init, reminders + learned suggestions, export, import, demo, reset, privacy).
+- Verified in Chrome at 393 and 1440: the low-glucose chat flow, summary fallback, and visits to every screen. Console is clean apart from Chrome's Prompt API "service not running" warning, which is expected without Nano.
+- Screenshots: `docs/screens/phase4-*.jpeg`.
+
 ## Next
-- Phase 4: app screens at `/app`.
+- Phase 5: landing page `/`.

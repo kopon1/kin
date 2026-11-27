@@ -287,7 +287,12 @@ export async function prepAppointment(a: Appointment): Promise<{ text: string; s
 }
 
 // ── Proactive: Kin speaks first in chat once per day when something matters ──
-export async function maybeProactive(): Promise<Message | null> {
+let proactiveRun: Promise<Message | null> | null = null;
+export function maybeProactive(): Promise<Message | null> {
+  proactiveRun ??= runProactive().finally(() => setTimeout(() => (proactiveRun = null), 5000));
+  return proactiveRun;
+}
+async function runProactive(): Promise<Message | null> {
   const today = dayKey();
   const already = await db.messages.filter((m) => !!m.proactive && dayKey(m.at) === today).count();
   if (already) return null;

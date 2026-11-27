@@ -1,0 +1,142 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { fireDueNudges, REMINDER_TICK_MS } from "@/lib/reminders";
+import { doseSlotsFor } from "@/lib/stats";
+import type { Nudge } from "@/lib/types";
+import { useOnline } from "@/lib/hooks";
+import { TabBar, type Tab } from "./TabBar";
+import { OfflineBanner, ReminderBanner } from "./Banners";
+import { Onboarding } from "./Onboarding";
+import { Home } from "./screens/Home";
+import { Chat } from "./screens/Chat";
+import { Meds } from "./screens/Meds";
+import { Calendar, AppointmentDetail } from "./screens/Calendar";
+import { You } from "./screens/You";
+import { Log } from "./screens/Log";
+import { Checkin } from "./screens/Checkin";
+import { Summary } from "./screens/Summary";
+import { Memory } from "./screens/Memory";
+import { markDose } from "./actions";
+import type { Nav, Overlay } from "./nav";
+import { KinLogo } from "@/components/kin/KinMark";
+import { Kin } from "@/components/kin/Kin";
+
+const LOADING = "loading" as const;
+
+export function KinApp() {
+  const profile = useLiveQuery(() => db.profile.get("me"), [], LOADING);
+  const [tab, setTab] = useState<Tab>("home");
+  const [stack, setStack] = useState<Overlay[]>([]);
+  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  const [banner, setBanner] = useState<Nudge | null>(null);
+  const online = useOnline();
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    if (p && ["home", "calendar", "chat", "meds", "you"].includes(p)) setTab(p);
+  }, []);
+
+  // reminder engine tick
+  useEffect(() => {
+    if (profile === LOADING || !profile?.onboarded) return;
+    const tick = async () => {
+      const fired = await fireDueNudges();
+      if (fired.length) setBanner(fired[fired.length - 1]);
+    };
+    tick();
+    const id = setInterval(tick, REMINDER_TICK_MS);
+    return () => clearInterval(id);
+  }, [profile]);
+
+  const nav: Nav = {
+    setTab: (t) => {
+      setStack([]);
+      setTab(t);
+    },
+    open: (o) => setStack((s) => [...s, o]),
+    ask: (q) => {
+      setStack([]);
+      setPendingAsk(q);
+      setTab("chat");
+    },
+  };
+  const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const top = stack[stack.length - 1];
+
+  let body: React.ReactNode = null;
+  if (profile === LOADING) body = <div className="flex flex-1 items-center justify-center"><Kin size={90} mood="sleepy" /></div>;
+  else if (!profile?.onboarded) body = <Onboarding onDone={() => setTab("home")} />;
+  else
+    body = (
+      <>
+        <OfflineBanner show={!online} />
+        <ReminderBanner
+          nudge={banner}
+          onDismiss={() => setBanner(null)}
+          onOpen={() => {
+            if (banner?.kind === "med") nav.setTab("meds");
+            else if (banner?.kind === "checkin") nav.open({ name: "checkin" });
+            else if (banner?.kind === "appointment") nav.setTab("calendar");
+            setBanner(null);
+          }}
+          onDone={
+            banner?.kind === "med"
+              ? async () => {
+                  const meds = await db.meds.filter((m) => m.active).toArray();
+                  const logs = await db.logs.where("at").above(Date.now() - 86400000).toArray();
+                  const slot = doseSlotsFor(Date.now(), meds, logs).find((s) => s.med.id === banner.medId && s.status === "due");
+                  if (slot) await markDose(slot);
+                  setBanner(null);
+                }
+              : undefined
+          }
+        />
+        <main className={tab === "chat" && !top ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto"} id="kin-main">
+          {tab === "home" && <Home nav={nav} />}
+          {tab === "chat" && <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} />}
+          {tab === "meds" && <Meds />}
+          {tab === "calendar" && <Calendar nav={nav} />}
+          {tab === "you" && <You nav={nav} onReset={() => setTab("home")} />}
+        </main>
+        <AnimatePresence>
+          {top && (
+            <motion.div
+              key={stack.length + top.name}
+              className="absolute inset-0 z-30 overflow-y-auto bg-white"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 34, stiffness: 330 }}
+            >
+              {top.name === "log" && <Log onBack={back} />}
+              {top.name === "checkin" && <Checkin onBack={back} />}
+              {top.name === "summary" && <Summary onBack={back} />}
+              {top.name === "memory" && <Memory onBack={back} />}
+              {top.name === "appointment" && <AppointmentDetail id={top.id} onBack={back} nav={nav} />}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <TabBar active={tab} onChange={nav.setTab} />
+      </>
+    );
+
+  return (
+    <div className="min-h-dvh bg-white md:flex md:items-center md:justify-center md:gap-16 md:bg-bg-soft md:py-8 print:bg-white">
+      <aside className="no-print hidden max-w-[260px] md:block">
+        <Link href="/" className="inline-block"><KinLogo /></Link>
+        <p className="mt-4 font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">Your health, remembered.</p>
+        <p className="mt-3 text-[14.5px] text-ink-soft">
+          Kin runs in this phone-sized window. Your data stays in this browser. On Chrome 139+ with Gemini Nano enabled, replies are generated on your device.
+        </p>
+        <p className="mt-4 text-[12.5px] text-ink-soft">Kin is not medical advice.</p>
+      </aside>
+      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:mx-0 md:h-[min(880px,calc(100dvh-64px))] md:w-[393px] md:rounded-[44px] md:shadow-[0_30px_80px_rgba(0,0,0,0.10)] md:ring-1 md:ring-line print:h-auto print:overflow-visible print:shadow-none print:ring-0">
+        {body}
+      </div>
+    </div>
+  );
+}

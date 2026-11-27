@@ -1,0 +1,237 @@
+import { useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { motion } from "motion/react";
+import { CalendarDays, Check, ChevronRight, Droplets, FileText, HeartPulse, MessageCircle, Plus, RefreshCw } from "lucide-react";
+import { db } from "@/lib/db";
+import { useMeds, useNow, useProfile } from "@/lib/hooks";
+import { doseSlotsFor, glucoseStatsFrom, waterToday } from "@/lib/stats";
+import { getBriefing } from "@/lib/assistant";
+import { DAY, HOUR, fmtTime, partOfDay, relDay, startOfDay } from "@/lib/time";
+import { band, bandLabel, bandTone, fromMgdl, unitLabel } from "@/lib/units";
+import { LOW_ALERT } from "@/lib/safety";
+import type { Source } from "@/lib/types";
+import { Kin } from "@/components/kin/Kin";
+import { Chip } from "@/components/ui/Chip";
+import { IconCircle } from "@/components/ui/IconCircle";
+import { SourceBadge } from "@/components/ui/SourceBadge";
+import { TIRRing, Progress } from "../Ring";
+import { SafetyCard } from "../SafetyCard";
+import { markDose, undoDose, addWater } from "../actions";
+import { MayaAvatar } from "@/components/art/Avatar";
+import type { Nav } from "../nav";
+import { cn } from "@/lib/cn";
+
+const rise = (i: number) => ({
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] as const, delay: 0.05 + i * 0.06 },
+});
+
+export function Home({ nav }: { nav: Nav }) {
+  const now = useNow();
+  const profile = useProfile();
+  const meds = useMeds();
+  const logs = useLiveQuery(() => db.logs.where("at").above(Date.now() - 7 * DAY).toArray(), [], []);
+  const nextAppt = useLiveQuery(() => db.appointments.where("at").above(Date.now()).first(), []);
+  const [brief, setBrief] = useState<{ text: string; source: Source } | null>(null);
+  const [briefLoading, setBriefLoading] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getBriefing().then((b) => alive && setBrief(b));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const units = profile?.units ?? "mgdl";
+  const stats = glucoseStatsFrom(logs, profile?.targetLow, profile?.targetHigh);
+  const latest = stats.latest;
+  const latestBand = latest ? band(latest.value!, profile?.targetLow, profile?.targetHigh) : null;
+  const slots = doseSlotsFor(now, meds, logs, now);
+  const water = waterToday(logs, now);
+  const goal = profile?.waterGoalMl ?? 2000;
+  const recentLow = latest && latest.value! < 70 && now - latest.at < HOUR;
+  const firstName = profile?.name?.split(" ")[0] ?? "";
+
+  return (
+    <div className="space-y-4 px-4 pt-3 pb-8">
+      <motion.header {...rise(0)} className="flex items-center justify-between px-1">
+        <div>
+          <p className="text-[14px] font-medium text-ink-soft">
+            {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+          </p>
+          <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">
+            Good {partOfDay(now)}{firstName ? `, ${firstName}` : ""}
+          </h1>
+        </div>
+        <button onClick={() => nav.setTab("you")} aria-label="Your profile" className="press relative">
+          {profile?.isDemo ? (
+            <MayaAvatar size={44} />
+          ) : (
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-butter font-display text-[18px] font-semibold">
+              {firstName.charAt(0) || "K"}
+            </span>
+          )}
+        </button>
+      </motion.header>
+      {profile?.isDemo && (
+        <p className="-mt-1 px-1 text-[12px] text-ink-soft">Demo patient: Maya is fictional. Her data lives only in this browser.</p>
+      )}
+
+      {recentLow && <SafetyCard alert={LOW_ALERT} />}
+
+      {/* Briefing: Kin peeks over the card and speaks first */}
+      <motion.section {...rise(1)} className="relative pt-[66px]" aria-label="Today's briefing from Kin">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[84px] overflow-hidden">
+          <div className="absolute bottom-[-12px] left-6">
+            <Kin size={96} action="peek" mood={latestBand === "low" ? "concerned" : "idle"} followPointer />
+          </div>
+        </div>
+        <div className="relative rounded-[28px] bg-[#e5f2ff] p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold text-blue-ink">Kin · today&apos;s briefing</p>
+            <div className="flex items-center gap-1">
+              {brief && <SourceBadge source={brief.source} />}
+              <button
+                aria-label="Refresh briefing"
+                className="press flex h-8 w-8 items-center justify-center rounded-full text-blue-ink hover:bg-white/60"
+                onClick={async () => {
+                  setBriefLoading(true);
+                  setBrief(await getBriefing(true));
+                  setBriefLoading(false);
+                }}
+              >
+                <RefreshCw size={15} className={briefLoading ? "animate-spin" : ""} />
+              </button>
+            </div>
+          </div>
+          <p className="mt-2 min-h-[48px] text-[16.5px] leading-[1.5] text-ink" aria-live="polite">
+            {brief ? brief.text : <span className="shimmer text-ink-soft">Kin is reading your week…</span>}
+          </p>
+          <button onClick={() => nav.setTab("chat")} className="press mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold">
+            <MessageCircle size={15} /> Reply to Kin
+          </button>
+        </div>
+      </motion.section>
+
+      {/* Glucose */}
+      <motion.section {...rise(2)} className="flex items-center gap-4 rounded-[28px] bg-bg-soft p-5" aria-label="Glucose">
+        <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
+          <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
+          <span className="text-[11px] text-ink-soft">in range · 7d</span>
+        </TIRRing>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-ink-soft">Latest glucose</p>
+          {latest ? (
+            <>
+              <p className="font-display text-[34px] leading-none font-semibold tracking-[-0.03em]">
+                {fromMgdl(latest.value!, units)}
+                <span className="ml-1 text-[14px] font-medium text-ink-soft">{unitLabel(units)}</span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <Chip tone={bandTone[latestBand!]} className="h-7 text-[12.5px]">{bandLabel[latestBand!]}</Chip>
+                <span className="text-[12.5px] text-ink-soft">{relDay(latest.at)} {fmtTime(latest.at)}</span>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-[14px] text-ink-soft">No readings yet. Tell Kin your number.</p>
+          )}
+        </div>
+      </motion.section>
+
+      {/* Meds */}
+      <motion.section {...rise(3)} className="rounded-[28px] bg-bg-soft p-5" aria-label="Today's meds">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-[18px] font-semibold">Today&apos;s meds</h2>
+          <button className="press text-[14px] font-medium text-blue-ink" onClick={() => nav.setTab("meds")}>See all</button>
+        </div>
+        {slots.length === 0 ? (
+          <p className="text-[14px] text-ink-soft">No meds yet. Add them in the Meds tab.</p>
+        ) : (
+          <ul className="space-y-2">
+            {slots.map((s) => {
+              const done = s.status === "taken";
+              return (
+                <li key={`${s.med.id}-${s.time}`} className="flex items-center gap-3 rounded-[18px] bg-white px-3 py-2.5">
+                  <button
+                    onClick={() => (done ? undoDose(s) : markDose(s))}
+                    aria-label={done ? `Undo ${s.med.name} ${s.time}` : `Mark ${s.med.name} ${s.time} taken`}
+                    className={cn(
+                      "press flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-2 transition-colors",
+                      done ? "bg-green text-white ring-green" : "ring-line text-transparent hover:ring-green",
+                    )}
+                  >
+                    <Check size={18} strokeWidth={3} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("font-medium", done && "text-ink-soft line-through decoration-1")}>{s.med.name} <span className="text-ink-soft">{s.med.dose}</span></p>
+                    <p className="text-[12.5px] text-ink-soft">
+                      {fmtTime(s.scheduledAt)}
+                      {done && s.log ? ` · taken ${fmtTime(s.log.at)}` : ""}
+                    </p>
+                  </div>
+                  <Chip
+                    className="h-7 text-[12px]"
+                    tone={s.status === "taken" ? "green" : s.status === "missed" ? "orange" : s.status === "due" ? "blue" : s.status === "skipped" ? "amber" : "neutral"}
+                  >
+                    {s.status === "due" ? "Due now" : s.status.charAt(0).toUpperCase() + s.status.slice(1)}
+                  </Chip>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </motion.section>
+
+      {/* Water + appointment */}
+      <motion.div {...rise(4)} className="grid grid-cols-2 gap-3">
+        <section className="rounded-[28px] bg-bg-soft p-4" aria-label="Water">
+          <div className="flex items-center justify-between">
+            <IconCircle tone="blue" size={32}><Droplets size={16} /></IconCircle>
+            <button onClick={() => addWater(250)} className="press flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-[12.5px] font-semibold" aria-label="Add a glass of water">
+              <Plus size={14} /> Glass
+            </button>
+          </div>
+          <p className="mt-3 font-display text-[22px] font-semibold">{(water / 1000).toFixed(1)} <span className="text-[13px] font-medium text-ink-soft">/ {goal / 1000} L</span></p>
+          <div className="mt-2"><Progress value={water / goal} label="Water today" /></div>
+        </section>
+        <button onClick={() => (nextAppt ? nav.open({ name: "appointment", id: nextAppt.id! }) : nav.setTab("calendar"))} className="press rounded-[28px] bg-bg-soft p-4 text-left" aria-label="Next appointment">
+          <IconCircle tone="orange" size={32}><CalendarDays size={16} /></IconCircle>
+          {nextAppt ? (
+            <>
+              <p className="mt-3 text-[12.5px] font-semibold text-orange-ink">{relDay(nextAppt.at)} · {fmtTime(nextAppt.at)}</p>
+              <p className="line-clamp-2 text-[14.5px] leading-snug font-medium">{nextAppt.title}</p>
+            </>
+          ) : (
+            <p className="mt-3 text-[14px] text-ink-soft">No upcoming appointments</p>
+          )}
+        </button>
+      </motion.div>
+
+      {/* Quick actions */}
+      <motion.section {...rise(5)} aria-label="Quick actions">
+        <div className="grid grid-cols-4 gap-2">
+          {[
+            { label: "Log", icon: <Plus size={20} />, tone: "ink" as const, on: () => nav.open({ name: "log" }) },
+            { label: "Check in", icon: <HeartPulse size={20} />, tone: "green" as const, on: () => nav.open({ name: "checkin" }) },
+            { label: "Ask Kin", icon: <MessageCircle size={20} />, tone: "blue" as const, on: () => nav.setTab("chat") },
+            { label: "Summary", icon: <FileText size={20} />, tone: "butter" as const, on: () => nav.open({ name: "summary" }) },
+          ].map((a) => (
+            <button key={a.label} onClick={a.on} className="press flex flex-col items-center gap-1.5 rounded-[22px] bg-bg-soft py-3">
+              <IconCircle tone={a.tone} size={42}>{a.icon}</IconCircle>
+              <span className="text-[12.5px] font-semibold">{a.label}</span>
+            </button>
+          ))}
+        </div>
+      </motion.section>
+
+      <button onClick={() => nav.open({ name: "memory" })} className="press flex w-full items-center justify-between rounded-[22px] px-4 py-3 text-left ring-1 ring-line">
+        <span className="text-[14px]"><b className="font-semibold">What Kin remembers</b> <span className="text-ink-soft">· see, edit, delete</span></span>
+        <ChevronRight size={18} className="text-ink-soft" />
+      </button>
+      <p className="px-2 text-center text-[11.5px] text-ink-soft">Kin is not medical advice.</p>
+      <span className="sr-only">{startOfDay(now)}</span>
+    </div>
+  );
+}

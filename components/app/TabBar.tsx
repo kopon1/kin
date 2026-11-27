@@ -1,4 +1,3 @@
-"use client";
 import { CalendarDays, House, Pill, UserRound } from "lucide-react";
 import { KinMark } from "@/components/kin/KinMark";
 import { cn } from "@/lib/cn";

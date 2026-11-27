@@ -216,7 +216,8 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
     /\b(?:i\s+)?(?:had|ate|eating|just ate|for (?:breakfast|lunch|dinner))\s+(?!my\b|a walk|water|some water|\d+ ?(?:glass|ml|cups?))([^.!?,;]{3,80})/i,
   );
   if (meal && !/\b(metformin|pill|med|dose)\b/i.test(meal[1])) {
-    out.meals.push({ description: meal[1].trim(), mealType: mealTypeFor(t, new Date(now).getHours()) });
+    const desc = meal[1].trim().replace(/\s+for (breakfast|lunch|dinner|a snack|snack)$/i, "").replace(/^(a|an|some)\s+/i, "");
+    out.meals.push({ description: desc.charAt(0).toUpperCase() + desc.slice(1), mealType: mealTypeFor(t, new Date(now).getHours()) });
   } else if (/\b(skipped|no) (breakfast|lunch|dinner)\b/i.test(t)) {
     const mt = t.match(/(breakfast|lunch|dinner)/i)![1].toLowerCase() as "breakfast";
     out.meals.push({ description: `Skipped ${mt}`, mealType: mt });

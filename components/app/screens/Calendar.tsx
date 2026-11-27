@@ -1,0 +1,255 @@
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { motion } from "motion/react";
+import { ChevronLeft, ChevronRight, Clock, FileText, MapPin, Plus, Sparkles, Trash2 } from "lucide-react";
+import { db } from "@/lib/db";
+import { prepAppointment } from "@/lib/assistant";
+import { DAY, atTime, dayKey, fmtTime, relDay, startOfDay } from "@/lib/time";
+import type { Appointment, Source } from "@/lib/types";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { IconCircle } from "@/components/ui/IconCircle";
+import { SourceBadge } from "@/components/ui/SourceBadge";
+import { ScreenHeader } from "../ScreenHeader";
+import { Sheet } from "../Sheet";
+import { EmptyState } from "../EmptyState";
+import { Kin } from "@/components/kin/Kin";
+import type { Nav } from "../nav";
+import { cn } from "@/lib/cn";
+
+const KIND_LABEL: Record<Appointment["kind"], string> = {
+  doctor: "Doctor", lab: "Lab test", checkup: "Check-up", eye: "Eye exam", foot: "Foot check", dental: "Dental", other: "Other",
+};
+const KIND_TONE: Record<Appointment["kind"], "orange" | "blue" | "green" | "purple" | "butter"> = {
+  doctor: "orange", lab: "blue", checkup: "green", eye: "purple", foot: "butter", dental: "blue", other: "butter",
+};
+
+export function Calendar({ nav }: { nav: Nav }) {
+  const [view, setView] = useState<"week" | "month">("week");
+  const [sel, setSel] = useState(() => startOfDay());
+  const [cursor, setCursor] = useState(() => startOfDay());
+  const [adding, setAdding] = useState(false);
+  const appts = useLiveQuery(() => db.appointments.orderBy("at").toArray(), [], [] as Appointment[]);
+  const byDay = new Map<string, Appointment[]>();
+  for (const a of appts) byDay.set(dayKey(a.at), [...(byDay.get(dayKey(a.at)) ?? []), a]);
+
+  const weekStart = cursor - ((new Date(cursor).getDay() + 6) % 7) * DAY;
+  const days =
+    view === "week"
+      ? Array.from({ length: 7 }, (_, i) => weekStart + i * DAY)
+      : (() => {
+          const d = new Date(cursor);
+          const first = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+          const start = first - ((new Date(first).getDay() + 6) % 7) * DAY;
+          return Array.from({ length: 42 }, (_, i) => start + i * DAY);
+        })();
+  const month = new Date(cursor).getMonth();
+  const selected = byDay.get(dayKey(sel)) ?? [];
+  const upcoming = appts.filter((a) => a.at >= startOfDay()).slice(0, 5);
+
+  const shift = (dir: number) => {
+    if (view === "week") setCursor(cursor + dir * 7 * DAY);
+    else {
+      const d = new Date(cursor);
+      setCursor(new Date(d.getFullYear(), d.getMonth() + dir, 1).getTime());
+    }
+  };
+
+  return (
+    <div className="pb-8">
+      <ScreenHeader title="Calendar" right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add</Button>} />
+      <div className="space-y-4 px-4">
+        <div className="rounded-[28px] bg-bg-soft p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <button onClick={() => shift(-1)} aria-label="Previous" className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-white"><ChevronLeft size={18} /></button>
+            <div className="flex items-center gap-2">
+              <p className="font-display text-[17px] font-semibold">{new Date(view === "week" ? weekStart : cursor).toLocaleDateString([], { month: "long", year: "numeric" })}</p>
+            </div>
+            <button onClick={() => shift(1)} aria-label="Next" className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-white"><ChevronRight size={18} /></button>
+          </div>
+          <div className="mb-3 flex justify-center gap-1 rounded-full bg-white p-1" role="tablist">
+            {(["week", "month"] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cn("press h-8 flex-1 rounded-full text-[13.5px] font-semibold capitalize", view === v ? "bg-btn text-white" : "text-ink-soft")}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+              <span key={i} className="text-[11px] font-semibold text-ink-soft">{d}</span>
+            ))}
+            {days.map((d) => {
+              const has = byDay.get(dayKey(d));
+              const isSel = dayKey(d) === dayKey(sel);
+              const isToday = dayKey(d) === dayKey();
+              const out = view === "month" && new Date(d).getMonth() !== month;
+              return (
+                <button
+                  key={d}
+                  onClick={() => setSel(d)}
+                  aria-label={`${new Date(d).toDateString()}${has ? `, ${has.length} appointment${has.length > 1 ? "s" : ""}` : ""}`}
+                  aria-pressed={isSel}
+                  className={cn(
+                    "press relative flex flex-col items-center justify-center rounded-[14px] text-[15px] font-medium",
+                    view === "week" ? "h-14" : "h-10",
+                    isSel ? "bg-btn text-white" : isToday ? "bg-white text-ink ring-1 ring-line" : out ? "text-ink-soft/40" : "text-ink",
+                  )}
+                >
+                  {new Date(d).getDate()}
+                  {has && <span className={cn("absolute bottom-1.5 h-1.5 w-1.5 rounded-full", isSel ? "bg-butter" : "bg-orange")} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <section aria-label="Selected day">
+          <h2 className="mb-2 px-1 font-display text-[18px] font-semibold">{relDay(sel)}</h2>
+          {selected.length ? (
+            <ul className="space-y-2">{selected.map((a) => <ApptRow key={a.id} a={a} onOpen={() => nav.open({ name: "appointment", id: a.id! })} />)}</ul>
+          ) : (
+            <p className="rounded-[22px] px-4 py-4 text-[14px] text-ink-soft ring-1 ring-line">Nothing planned.</p>
+          )}
+        </section>
+
+        <section aria-label="Upcoming">
+          <h2 className="mb-2 px-1 font-display text-[18px] font-semibold">Upcoming</h2>
+          {upcoming.length ? (
+            <ul className="space-y-2">{upcoming.map((a) => <ApptRow key={a.id} a={a} onOpen={() => nav.open({ name: "appointment", id: a.id! })} />)}</ul>
+          ) : (
+            <EmptyState mood="sleepy" title="All clear" body="Add check-ups, lab tests and eye exams. I'll remind you and help you prep." />
+          )}
+        </section>
+      </div>
+      <AddAppointment open={adding} day={sel} onClose={() => setAdding(false)} />
+    </div>
+  );
+}
+
+function ApptRow({ a, onOpen }: { a: Appointment; onOpen: () => void }) {
+  return (
+    <li>
+      <button onClick={onOpen} className="press flex w-full items-center gap-3 rounded-[22px] px-4 py-3 text-left ring-1 ring-line hover:bg-bg-soft">
+        <IconCircle tone={KIND_TONE[a.kind]} size={40}><span className="text-[13px] font-bold">{new Date(a.at).getDate()}</span></IconCircle>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{a.title}</p>
+          <p className="text-[13px] text-ink-soft">{relDay(a.at)} · {fmtTime(a.at)}{a.location ? ` · ${a.location}` : ""}</p>
+        </div>
+        <ChevronRight size={18} className="text-ink-soft" />
+      </button>
+    </li>
+  );
+}
+
+function AddAppointment({ open, day, onClose }: { open: boolean; day: number; onClose: () => void }) {
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<Appointment["kind"]>("doctor");
+  const [date, setDate] = useState(dayKey(day));
+  const [time, setTime] = useState("10:00");
+  const [location, setLocation] = useState("");
+  const [notes, setNotes] = useState("");
+  const [lastDay, setLastDay] = useState(day);
+  if (day !== lastDay) {
+    setLastDay(day);
+    setDate(dayKey(day));
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title="New appointment">
+      <div className="space-y-4">
+        <Field label="Title">{(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dr. Okafor check-up" />}</Field>
+        <Field label="Type">
+          {(id) => (
+            <Select id={id} value={kind} onChange={(e) => setKind(e.target.value as Appointment["kind"])}>
+              {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+          )}
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Date">{(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+          <Field label="Time">{(id) => <Input id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} />}</Field>
+        </div>
+        <Field label="Location (optional)">{(id) => <Input id={id} value={location} onChange={(e) => setLocation(e.target.value)} />}</Field>
+        <Field label="Notes (optional)">{(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+        <Button
+          className="w-full"
+          disabled={!title.trim()}
+          onClick={async () => {
+            await db.appointments.add({ title: title.trim(), kind, at: atTime(new Date(date + "T12:00").getTime(), time), location: location || undefined, notes: notes || undefined });
+            setTitle("");
+            setNotes("");
+            setLocation("");
+            onClose();
+          }}
+        >
+          Save
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function AppointmentDetail({ id, onBack, nav }: { id: number; onBack: () => void; nav: Nav }) {
+  const a = useLiveQuery(() => db.appointments.get(id), [id]);
+  const [prep, setPrep] = useState<{ text: string; source: Source } | null>(null);
+  const [loading, setLoading] = useState(false);
+  if (!a) return <ScreenHeader title="Appointment" onBack={onBack} />;
+  return (
+    <div className="pb-10">
+      <ScreenHeader title={a.title} onBack={onBack} eyebrow={<Chip tone={KIND_TONE[a.kind] === "butter" ? "amber" : (KIND_TONE[a.kind] as "orange")} className="mb-2 h-7 text-[12px]">{KIND_LABEL[a.kind]}</Chip>} />
+      <div className="space-y-4 px-4">
+        <div className="space-y-2 rounded-[28px] bg-bg-soft p-5 text-[15px]">
+          <p className="flex items-center gap-2"><Clock size={16} className="text-ink-soft" /> {relDay(a.at)}, {new Date(a.at).toLocaleDateString([], { month: "long", day: "numeric" })} at {fmtTime(a.at)}</p>
+          {a.location && <p className="flex items-center gap-2"><MapPin size={16} className="text-ink-soft" /> {a.location}</p>}
+          {a.notes && <p className="text-ink-soft">{a.notes}</p>}
+          {a.prep?.length ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px]">{a.prep.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          ) : null}
+        </div>
+
+        <div className="relative overflow-hidden rounded-[28px] bg-[#e5f2ff] p-5">
+          <div className="flex items-start gap-3">
+            <div className="-mt-2 -ml-2 shrink-0"><Kin size={64} mood={loading ? "thinking" : prep ? "happy" : "idle"} /></div>
+            <div className="flex-1">
+              <p className="font-display text-[18px] font-semibold">Prep with Kin</p>
+              <p className="text-[14px] text-ink-soft">What to bring and questions to ask, from your own data.</p>
+            </div>
+          </div>
+          {prep ? (
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-[20px] bg-white p-4">
+              <p className="text-[15px] leading-[1.55] whitespace-pre-wrap">{prep.text}</p>
+              <div className="mt-2"><SourceBadge source={prep.source} /></div>
+            </motion.div>
+          ) : (
+            <Button
+              className="mt-3 w-full"
+              icon={<Sparkles size={16} />}
+              disabled={loading}
+              onClick={async () => {
+                setLoading(true);
+                setPrep(await prepAppointment(a));
+                setLoading(false);
+              }}
+            >
+              {loading ? "Kin is preparing…" : "Prep with Kin"}
+            </Button>
+          )}
+        </div>
+        <Button variant="soft" className="w-full" icon={<FileText size={16} />} onClick={() => nav.open({ name: "summary" })}>
+          Doctor-visit summary
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full text-orange-ink"
+          icon={<Trash2 size={16} />}
+          onClick={async () => {
+            await db.appointments.delete(id);
+            onBack();
+          }}
+        >
+          Delete appointment
+        </Button>
+      </div>
+    </div>
+  );
+}
