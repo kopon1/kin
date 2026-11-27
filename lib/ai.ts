@@ -89,7 +89,8 @@ async function getApp(): Promise<FirebaseApp | null> {
       // Firebase AI Logic requires App Check. A debug token alone is enough for local dev and judging.
       if (RECAPTCHA_KEY || APPCHECK_DEBUG) {
         try {
-          if (APPCHECK_DEBUG)
+          // debug tokens only ever apply on localhost; production uses reCAPTCHA Enterprise
+          if (APPCHECK_DEBUG && /^(localhost|127\.0\.0\.1)$/.test(location.hostname))
             (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
               APPCHECK_DEBUG === "true" ? true : APPCHECK_DEBUG;
           const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import("firebase/app-check");
@@ -132,6 +133,8 @@ async function loadRemoteConfig(app: FirebaseApp) {
 }
 
 const modelCache = new Map<string, GenerativeModel>();
+// A hanging network (Wi-Fi without internet) must not freeze Kin: give up and fall back.
+const CLOUD_TIMEOUT_MS = { everyday: 15_000, extract: 8_000, deep: 60_000 } as const;
 
 type Kind = "everyday" | "extract" | "deep";
 
@@ -171,7 +174,7 @@ async function getModel(kind: Kind, mode: AIMode, system: string): Promise<Gener
           temperature: 0.1,
         },
       },
-    });
+    }, { timeout: CLOUD_TIMEOUT_MS.extract });
   } else {
     model = getGenerativeModel(ai, {
       mode: inferenceMode,
@@ -181,7 +184,7 @@ async function getModel(kind: Kind, mode: AIMode, system: string): Promise<Gener
         systemInstruction: system,
         generationConfig: { temperature: kind === "deep" ? 0.3 : 0.7 },
       },
-    });
+    }, { timeout: CLOUD_TIMEOUT_MS[kind] });
   }
   modelCache.set(key, model);
   return model;

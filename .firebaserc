@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "kin-health-demo"
-  }
+    "default": "kin-health-companion"
+  },
+  "targets": {},
+  "etags": {}
 }

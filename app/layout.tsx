@@ -30,6 +30,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
+      {/* Chrome Prompt API origin trial: lets Gemini Nano run for visitors of the hosted site */}
+      {process.env.NEXT_PUBLIC_PROMPT_API_ORIGIN_TRIAL && (
+        <head>
+          <meta httpEquiv="origin-trial" content={process.env.NEXT_PUBLIC_PROMPT_API_ORIGIN_TRIAL} />
+        </head>
+      )}
       <body className="min-h-full">
         {children}
         <SWRegister />

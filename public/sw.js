@@ -1,14 +1,24 @@
 /* Kin offline service worker.
+ * - Install: precaches every file of the build (list injected by scripts/precache.mjs),
+ *   so the whole app works offline after the first visit.
  * - Navigations: network first, falling back to the cached page, then the cached app shell.
  * - Static assets (_next/static, fonts, icons): cache first (they are content-hashed).
  * Firebase / Google API calls are never cached.
  */
-const VERSION = "kin-v1";
-const SHELL = ["/", "/app/", "/manifest.webmanifest", "/icons/icon-192.png", "/devices/iphone-frame.svg"];
+const VERSION = "kin-dev";
+const PRECACHE = [];
+const SHELL = ["/", "/app/", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()),
+    caches
+      .open(VERSION)
+      .then(async (c) => {
+        await c.addAll(SHELL).catch(() => {});
+        // one by one so a single failure doesn't abort the rest
+        await Promise.all(PRECACHE.map((u) => c.add(u).catch(() => {})));
+      })
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -35,7 +45,12 @@ self.addEventListener("fetch", (event) => {
           caches.open(VERSION).then((c) => c.put(req, copy));
           return res;
         })
-        .catch(async () => (await caches.match(req)) || (await caches.match("/app/")) || caches.match("/")),
+        .catch(
+          async () =>
+            (await caches.match(req, { ignoreSearch: true })) ||
+            (url.pathname.startsWith("/app") ? await caches.match("/app/") : null) ||
+            (await caches.match("/")),
+        ),
     );
     return;
   }
@@ -45,7 +60,7 @@ self.addEventListener("fetch", (event) => {
     /\.(woff2?|png|svg|jpg|webp|css|js|txt)$/.test(url.pathname);
   if (isStatic) {
     event.respondWith(
-      caches.match(req).then(
+      caches.match(req, { ignoreSearch: url.pathname.endsWith(".txt") }).then(
         (hit) =>
           hit ||
           fetch(req).then((res) => {
