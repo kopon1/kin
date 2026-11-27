@@ -7,6 +7,7 @@
   --line: #eceae6;
   --ink: #2e2d2c;
   --ink-soft: #6b6a67;
+  --ink-body: #474645; /* paragraph text (Family-style warm grey) */
   --charcoal: #2b2b2b;
   --btn: #111111;
   --btn-soft: #f2f1ee;
@@ -37,6 +38,7 @@
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
+  --color-ink-body: var(--ink-body);
   --color-charcoal: var(--charcoal);
   --color-btn: var(--btn);
   --color-btn-soft: var(--btn-soft);
@@ -111,9 +113,9 @@ body {
   letter-spacing: -0.02em;
 }
 @utility text-body {
-  font-size: 18px;
-  line-height: 1.55;
-  letter-spacing: -0.011em;
+  font-size: 17px;
+  line-height: 26px;
+  letter-spacing: -0.22px;
 }
 @utility text-small {
   font-size: 14px;
@@ -122,6 +124,12 @@ body {
 }
 @utility font-display {
   font-family: var(--font-display);
+}
+
+/* Icons: Lucide at a 1.5px stroke (Family-style light line). Only the default 2px is thinned;
+   icons that set their own strokeWidth (e.g. bold checkmarks) keep it. */
+svg.lucide[stroke-width="2"] {
+  stroke-width: 1.5;
 }
 
 /* Press state shared by pills (Family: transform .1s) */

@@ -33,7 +33,7 @@ export function FeatureList() {
         {FEATURES.map((f) => (
           <div key={f.label} data-reveal>
             <p className={"text-[16px] font-semibold " + f.color}>{f.label}</p>
-            <p className="mt-3 text-[18px] leading-[1.6] text-[#474645]">{f.body}</p>
+            <p className="mt-3 text-body text-ink-body">{f.body}</p>
           </div>
         ))}
       </Reveal>
@@ -144,7 +144,7 @@ function Row({ flip, eyebrow, color, check, title, body, items, art, demo }: {
       <div className={flip ? "md:order-1" : ""}>
         <div data-reveal><Eyebrow color={color}>{eyebrow}</Eyebrow></div>
         <h2 data-reveal className="text-h2 mt-4 text-[#121212] lg:text-[46px]">{title}</h2>
-        <p data-reveal className="mt-6 text-[19px] leading-[1.6] text-[#474645]">{body}</p>
+        <p data-reveal className="mt-6 text-[19px] leading-[1.6] text-ink-body">{body}</p>
         <Checklist items={items} color={check} />
         <WatchDemo title={demo} />
       </div>
@@ -209,7 +209,7 @@ export function Architecture() {
         <Reveal>
           <div data-reveal><Eyebrow color="purple">How it&apos;s built</Eyebrow></div>
           <h2 data-reveal className="text-h2 mt-4 max-w-[640px] text-[#121212]">Hybrid AI with Firebase AI Logic.</h2>
-          <p data-reveal className="mt-5 max-w-[640px] text-[18px] leading-[1.6] text-[#474645]">
+          <p data-reveal className="mt-5 max-w-[640px] text-body text-ink-body">
             Every message goes through the same path. Kin builds context from on-device memory, then Firebase AI Logic routes it to Gemini Nano in Chrome when it can, and to cloud Gemini when it must. With no model available at all, a built-in rule engine still logs, remembers and keeps you safe.
           </p>
         </Reveal>
@@ -287,7 +287,7 @@ export function Footer() {
         <Reveal className="mx-auto grid max-w-[1080px] items-center gap-10 px-6 py-20 md:grid-cols-2 md:py-24">
           <div>
             <h2 data-reveal className="text-h2 text-[#121212]">Meet Kin.</h2>
-            <p data-reveal className="mt-5 max-w-[440px] text-[18px] leading-[1.6] text-[#474645]">
+            <p data-reveal className="mt-5 max-w-[440px] text-body text-ink-body">
               A private AI companion for living with diabetes. It remembers, reminds and works offline, so you can get on with your day.
             </p>
             <Link data-reveal href="/app/" className="mt-6 inline-flex items-center gap-2 text-[18px] font-medium text-blue-ink hover:gap-3 transition-[gap]">

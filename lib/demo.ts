@@ -18,7 +18,15 @@ const BREAKFASTS = ["Oatmeal with berries", "Greek yogurt and walnuts", "Two egg
 const LUNCHES = ["Chicken salad", "Lentil soup and bread", "Turkey wrap", "Rice bowl with salmon", "Quinoa and roasted veg"];
 const DINNERS = ["Grilled fish and greens", "Chicken stir-fry", "Pasta with tomato sauce", "Bean chili", "Tofu curry with rice", "Roast chicken and potatoes"];
 
-export async function seedDemo() {
+// Concurrent calls (React StrictMode runs effects twice, double clicks) share one run,
+// otherwise two interleaved seeds produce duplicate meds and logs.
+let seeding: Promise<void> | null = null;
+export function seedDemo(): Promise<void> {
+  if (!seeding) seeding = runSeed().finally(() => (seeding = null));
+  return seeding;
+}
+
+async function runSeed() {
   await resetAll();
   const r = rng(11);
   const now = Date.now();

@@ -91,7 +91,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <Kin size={190} mood="happy" action="wave" followPointer onTap={() => {}} />
       </div>
       <h1 className="text-hero mt-4">Hi, I&apos;m Kin.</h1>
-      <p className="text-body mt-3 max-w-[300px] text-ink-soft">I remember everything about your health, so you don&apos;t have to.</p>
+      <p className="text-body mt-3 max-w-[300px] text-ink-body">I remember everything about your health, so you don&apos;t have to.</p>
       <Button size="lg" className="mt-8 w-full max-w-[300px]" onClick={() => setStep(1)}>
         Get started
       </Button>

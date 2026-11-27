@@ -34,7 +34,7 @@ export default function Styleguide() {
     <main className="mx-auto max-w-[1080px] px-6 py-16">
       <KinLogo />
       <h1 className="text-hero mt-8">Styleguide</h1>
-      <p className="text-body mt-4 max-w-xl text-ink-soft">
+      <p className="text-body mt-4 max-w-xl text-ink-body">
         Kin&apos;s tokens and components. Family-school minimalism: warm greys, black pills, flat fills, almost no shadows.
       </p>
 
@@ -61,7 +61,7 @@ export default function Styleguide() {
           <p className="text-hero">Your health, remembered.</p>
           <p className="text-h2">Diabetes care in a whole new way.</p>
           <p className="text-h3">Card title 22</p>
-          <p className="text-body text-ink-soft">Body 18 in Inter. Kin remembers your meds, meals and routines.</p>
+          <p className="text-body text-ink-body">Body 17 in Inter. Kin remembers your meds, meals and routines.</p>
           <p className="text-small text-ink-soft">Small 14: metadata, timestamps, hints.</p>
           <div className="flex flex-wrap gap-6">
             <Eyebrow color="blue">Private by design</Eyebrow>

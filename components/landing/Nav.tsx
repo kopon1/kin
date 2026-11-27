@@ -27,7 +27,7 @@ export function Nav() {
                 <a
                   href={l.href}
                   {...(l.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-                  className="rounded-full px-3 py-2 text-[16px] font-medium text-[#474645] transition-colors duration-200 hover:bg-[#f6f4ef]"
+                  className="rounded-full px-3 py-2 text-[16px] font-medium text-ink-body transition-colors duration-200 hover:bg-[#f6f4ef]"
                 >
                   {l.label}
                 </a>
