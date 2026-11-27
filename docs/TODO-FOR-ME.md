@@ -1,5 +1,7 @@
 # Things only you can do
 
+> **Current list (Nov 27): see "What only you can do" in `docs/HANDOFF.md`.** Items 1, 2 and 4 below are done: the Firebase project, App Check and `.firebaserc`. The live setup is described there.
+
 In priority order.
 
 1. **Create a Firebase project**, enable **Firebase AI Logic** (Gemini Developer API), register a Web app, and copy its config into `.env.local` (see `.env.example`).
@@ -20,12 +22,12 @@ In priority order.
 | Rule | Status |
 |---|---|
 | Uses Firebase AI Logic hybrid at runtime (imported and called) | ✅ `lib/ai.ts` |
-| App Check enabled (debug token accepted) | ✅ in code. **You:** register a debug token, or a reCAPTCHA Enterprise key, in the console, then enforce App Check for AI Logic |
-| Other Firebase products encouraged | ✅ Remote Config (model names) and Hosting. **You:** optionally add the `cloud_model` / `cloud_deep_model` parameters in the console |
-| Public GitHub/GitLab repo with all code and instructions | ⏳ **You:** create the repo and push |
+| App Check enabled (debug token accepted) | ✅ reCAPTCHA Enterprise plus a localhost debug token, enforced |
+| Other Firebase products encouraged | ✅ Remote Config (model names, published) and Hosting |
+| Public GitHub/GitLab repo with all code and instructions | ✅ https://github.com/kopon1/kin-health |
 | Open source license visible in the repo's About section | ✅ MIT (Apache is "preferred" but not required) |
 | Demo video ≤ 3 min, public on YouTube, English | ⏳ **You:** see `docs/VIDEO-SCRIPT.md` |
 | Text description: Firebase AI Logic usage, features, value proposition | ✅ draft in `docs/DEVPOST.md` |
-| Hosted app (strongly encouraged) | ⏳ **You:** deploy (`docs/HANDOFF.md`) |
+| Hosted app (strongly encouraged) | ✅ https://kin-health-companion.web.app |
 | Free of charge, in English | ✅ |
 | Select a platform on the form | Web (Chrome) |

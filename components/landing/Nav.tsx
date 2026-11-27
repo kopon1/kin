@@ -5,7 +5,7 @@ import { Menu, X } from "lucide-react";
 import { KinLogo } from "@/components/kin/KinMark";
 import { PillLink } from "@/components/ui/Button";
 
-export const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || "https://github.com/kopon1/kin";
+export const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || "https://github.com/kopon1/kin-health";
 
 const links = [
   { href: "#features", label: "Features" },
