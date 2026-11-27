@@ -7,6 +7,7 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 import "./globals.css";
 import { SWRegister } from "@/components/SWRegister";
+import { VercelAnalytics } from "@/components/VercelAnalytics";
 
 export const metadata: Metadata = {
   title: "Kin: your health, remembered",
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <SWRegister />
+        <VercelAnalytics />
       </body>
     </html>
   );

@@ -110,6 +110,8 @@ The visual language follows the *design school* of family.co: white space, mediu
 
 All data lives in your browser's IndexedDB. Nothing is sent anywhere unless the cloud model is used (when on-device isn't available, or for doctor summaries). Export, import and reset are in **You → Your data**.
 
+- The Vercel deployment counts anonymous page views (Vercel Web Analytics, path only, no cookies). No health data is ever sent.
+
 ## License
 
 MIT (see `LICENSE`). Kin is not a medical device and does not provide medical advice.
