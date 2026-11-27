@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** Bottom sheet, constrained to the phone column. */
+/** Bottom sheet in a narrow column; a centred dialog when the container is wide. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <AnimatePresence>
       {open && (
-        <div className="absolute inset-0 z-50 flex flex-col justify-end">
+        <div className="absolute inset-0 z-50 flex flex-col justify-end @2xl:items-center @2xl:justify-center @2xl:p-8">
           <motion.button
             aria-label="Close"
             className="absolute inset-0 bg-black/25"
@@ -34,13 +34,13 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="relative max-h-[88%] overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-8 outline-none"
+            className="relative max-h-[88%] overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-8 outline-none @2xl:w-full @2xl:max-w-[540px] @2xl:rounded-[28px] @2xl:px-7 @2xl:pt-6 @2xl:shadow-[0_30px_80px_rgba(0,0,0,0.18)]"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 32, stiffness: 340 }}
           >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line @2xl:hidden" />
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-h3">{title}</h2>
               <button onClick={onClose} className="press flex h-9 w-9 items-center justify-center rounded-full bg-btn-soft" aria-label="Close">

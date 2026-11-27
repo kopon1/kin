@@ -24,6 +24,9 @@ import { markDose } from "./actions";
 import type { Nav, Overlay } from "./nav";
 import { KinLogo } from "@/components/kin/KinMark";
 import { Kin } from "@/components/kin/Kin";
+import { Sidebar, ExitPhonePreview } from "./Sidebar";
+import { useView } from "./view";
+import { cn } from "@/lib/cn";
 
 const LOADING = "loading" as const;
 
@@ -38,6 +41,8 @@ export function KinApp() {
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
   const [banner, setBanner] = useState<Nudge | null>(null);
   const online = useOnline();
+  const view = useView();
+  const phone = view === "phone";
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -108,11 +113,18 @@ export function KinApp() {
           }
         />
         <main className={tab === "chat" && !top ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto"} id="kin-main">
-          {tab === "home" && <Home nav={nav} />}
-          {tab === "chat" && <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} />}
-          {tab === "meds" && <Meds />}
-          {tab === "calendar" && <Calendar nav={nav} />}
-          {tab === "you" && <You nav={nav} onReset={() => setTab("home")} />}
+          {tab === "chat" ? (
+            <div className="mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col">
+              <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} />
+            </div>
+          ) : (
+            <div className={cn("mx-auto w-full", tab === "home" ? "max-w-[1120px]" : "max-w-[780px]")}>
+              {tab === "home" && <Home nav={nav} />}
+              {tab === "meds" && <Meds />}
+              {tab === "calendar" && <Calendar nav={nav} />}
+              {tab === "you" && <You nav={nav} onReset={() => setTab("home")} />}
+            </div>
+          )}
         </main>
         <AnimatePresence>
           {top && (
@@ -124,31 +136,56 @@ export function KinApp() {
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 34, stiffness: 330 }}
             >
+              <div className="mx-auto w-full max-w-[780px] @3xl:pt-4">
               {top.name === "log" && <Log onBack={back} />}
               {top.name === "checkin" && <Checkin onBack={back} />}
               {top.name === "summary" && <Summary onBack={back} />}
               {top.name === "memory" && <Memory onBack={back} />}
               {top.name === "appointment" && <AppointmentDetail id={top.id} onBack={back} nav={nav} />}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
-        <TabBar active={tab} onChange={nav.setTab} />
+        <TabBar active={tab} onChange={nav.setTab} className={phone ? undefined : "md:hidden"} />
       </>
     );
 
-  return (
-    <div className="min-h-dvh bg-white md:flex md:items-center md:justify-center md:gap-16 md:bg-bg-soft md:py-8 print:bg-white">
-      <aside className="no-print hidden max-w-[260px] md:block">
-        <Link href="/" className="inline-block"><KinLogo /></Link>
-        <p className="mt-4 font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">Your health, remembered.</p>
-        <p className="mt-3 text-[14.5px] text-ink-soft">
-          Kin runs in this phone-sized window. Your data stays in this browser. On Chrome 139+ with Gemini Nano enabled, replies are generated on your device.
-        </p>
-        <p className="mt-4 text-[12.5px] text-ink-soft">Kin is not medical advice.</p>
-      </aside>
-      <div className="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:mx-0 md:h-[min(880px,calc(100dvh-64px))] md:w-[393px] md:rounded-[44px] md:shadow-[0_30px_80px_rgba(0,0,0,0.10)] md:ring-1 md:ring-line print:h-auto print:overflow-visible print:shadow-none print:ring-0">
-        {body}
+  const ready = profile !== LOADING && !!profile?.onboarded;
+
+  // Framed iPhone preview (desktop only; phones always get the native layout)
+  if (phone)
+    return (
+      <div className="min-h-dvh bg-white md:flex md:items-center md:justify-center md:gap-16 md:bg-bg-soft md:py-8 print:bg-white">
+        <aside className="no-print hidden max-w-[260px] md:block">
+          <Link href="/" className="inline-block"><KinLogo /></Link>
+          <p className="mt-4 font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">Your health, remembered.</p>
+          <p className="mt-3 text-[14.5px] text-ink-soft">
+            This is how Kin looks on a phone. Your data stays in this browser. On Chrome with Gemini Nano enabled, replies are generated on your device.
+          </p>
+          <p className="mt-4 text-[12.5px] text-ink-soft">Kin is not medical advice.</p>
+        </aside>
+        <div className="@container relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:mx-0 md:h-[min(880px,calc(100dvh-64px))] md:w-[393px] md:rounded-[44px] md:shadow-[0_30px_80px_rgba(0,0,0,0.10)] md:ring-1 md:ring-line print:h-auto print:overflow-visible print:shadow-none print:ring-0">
+          {body}
+        </div>
+        <ExitPhonePreview />
       </div>
+    );
+
+  // Web layout: sidebar + wide content on desktop, native tab-bar layout on phones
+  if (!ready)
+    return (
+      <div className="min-h-dvh bg-white md:flex md:flex-col md:items-center md:justify-center md:bg-bg-soft md:py-8">
+        <Link href="/" className="no-print absolute top-6 left-8 hidden md:inline-block"><KinLogo /></Link>
+        <div className="@container relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-white md:h-[min(820px,calc(100dvh-64px))] md:rounded-[32px] md:shadow-[0_24px_70px_rgba(0,0,0,0.08)] md:ring-1 md:ring-line">
+          {body}
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="min-h-dvh bg-white md:grid md:grid-cols-[264px_minmax(0,1fr)] print:block">
+      <Sidebar tab={tab} nav={nav} />
+      <div className="@container relative flex h-dvh flex-col overflow-hidden print:h-auto print:overflow-visible">{body}</div>
     </div>
   );
 }

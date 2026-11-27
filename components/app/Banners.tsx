@@ -33,7 +33,7 @@ export function ReminderBanner({ nudge, onDone, onDismiss, onOpen }: { nudge: Nu
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -90, opacity: 0 }}
           transition={{ type: "spring", damping: 26, stiffness: 320 }}
-          className="absolute inset-x-3 top-3 z-40"
+          className="absolute inset-x-3 top-3 z-40 @2xl:right-6 @2xl:left-auto @2xl:w-[420px]"
           role="status"
           aria-live="polite"
         >

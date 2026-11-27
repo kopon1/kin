@@ -47,3 +47,6 @@ Format: what was decided, why, and the alternative.
 
 ## D12. GitHub link default
 - `NEXT_PUBLIC_GITHUB_URL` defaults to `https://github.com/kopon1/kin` (a guess from the local git user). Set the real URL in env.
+
+## D13: Web-first /app layout, phone frame is an optional preview
+On desktop, `/app` is a real web app: a sidebar (main nav and shortcuts), a wide two-column Home, centred screens and centred dialogs. "Phone preview" in the sidebar switches to the framed iPhone view. The choice is saved in localStorage (`kin-view`) and can be forced with `?view=phone`. Phones always get the native tab-bar layout. Screens adapt with Tailwind container queries (`@container` on the content column), so the same screen code renders correctly in the phone frame and the wide layout.

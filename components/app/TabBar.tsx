@@ -12,11 +12,11 @@ const items: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "you", label: "You", icon: <UserRound size={22} /> },
 ];
 
-export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
+export function TabBar({ active, onChange, className }: { active: Tab; onChange: (t: Tab) => void; className?: string }) {
   return (
     <nav
       aria-label="Main"
-      className="no-print relative z-30 grid grid-cols-5 items-end border-t border-line bg-white/95 px-2 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur"
+      className={cn("no-print relative z-30 grid grid-cols-5 items-end border-t border-line bg-white/95 px-2 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur", className)}
     >
       {items.map((it) =>
         it.id === "chat" ? (

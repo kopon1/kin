@@ -55,13 +55,13 @@ export function Home({ nav }: { nav: Nav }) {
   const firstName = profile?.name?.split(" ")[0] ?? "";
 
   return (
-    <div className="space-y-4 px-4 pt-3 pb-8">
-      <motion.header {...rise(0)} className="flex items-center justify-between px-1">
+    <div className="flex flex-col gap-4 px-4 pt-3 pb-8 @3xl:grid @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @3xl:items-start @3xl:gap-x-6 @3xl:gap-y-5 @3xl:px-10 @3xl:pt-10">
+      <motion.header {...rise(0)} className="flex items-center justify-between px-1 @3xl:col-span-2">
         <div>
           <p className="text-[14px] font-medium text-ink-soft">
             {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
           </p>
-          <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">
+          <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] @3xl:text-[40px]">
             Good {partOfDay(now)}{firstName ? `, ${firstName}` : ""}
           </h1>
         </div>
@@ -76,19 +76,21 @@ export function Home({ nav }: { nav: Nav }) {
         </button>
       </motion.header>
       {profile?.isDemo && (
-        <p className="-mt-1 px-1 text-[12px] text-ink-soft">Demo patient: Maya is fictional. Her data lives only in this browser.</p>
+        <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: Maya is fictional. Her data lives only in this browser.</p>
       )}
 
-      {recentLow && <SafetyCard alert={LOW_ALERT} />}
+      {recentLow && <div className="@3xl:col-span-2"><SafetyCard alert={LOW_ALERT} /></div>}
 
+      {/* Left column on wide screens; "contents" keeps phone order via order-* */}
+      <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
       {/* Briefing: Kin peeks over the card and speaks first */}
-      <motion.section {...rise(1)} className="relative pt-[66px]" aria-label="Today's briefing from Kin">
+      <motion.section {...rise(1)} className="relative order-1 pt-[66px] @3xl:order-none" aria-label="Today's briefing from Kin">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[84px] overflow-hidden">
           <div className="absolute bottom-[-12px] left-6">
             <Kin size={96} action="peek" mood={latestBand === "low" ? "concerned" : "idle"} followPointer />
           </div>
         </div>
-        <div className="relative rounded-[28px] bg-[#e5f2ff] p-5">
+        <div className="relative rounded-[28px] bg-[#e5f2ff] p-5 @3xl:p-7">
           <div className="flex items-center justify-between">
             <p className="text-[13px] font-semibold text-blue-ink">Kin · today&apos;s briefing</p>
             <div className="flex items-center gap-1">
@@ -106,7 +108,7 @@ export function Home({ nav }: { nav: Nav }) {
               </button>
             </div>
           </div>
-          <p className="mt-2 min-h-[48px] text-[16.5px] leading-[1.5] text-ink" aria-live="polite">
+          <p className="mt-2 min-h-[48px] text-[16.5px] leading-[1.5] text-ink @3xl:text-[18px]" aria-live="polite">
             {brief ? brief.text : <span className="shimmer text-ink-soft">Kin is reading your week…</span>}
           </p>
           <button onClick={() => nav.setTab("chat")} className="press mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold">
@@ -115,33 +117,8 @@ export function Home({ nav }: { nav: Nav }) {
         </div>
       </motion.section>
 
-      {/* Glucose */}
-      <motion.section {...rise(2)} className="flex items-center gap-4 rounded-[28px] bg-bg-soft p-5" aria-label="Glucose">
-        <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
-          <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
-          <span className="text-[11px] text-ink-soft">in range · 7d</span>
-        </TIRRing>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-ink-soft">Latest glucose</p>
-          {latest ? (
-            <>
-              <p className="font-display text-[34px] leading-none font-semibold tracking-[-0.03em]">
-                {fromMgdl(latest.value!, units)}
-                <span className="ml-1 text-[14px] font-medium text-ink-soft">{unitLabel(units)}</span>
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <Chip tone={bandTone[latestBand!]} className="h-7 text-[12.5px]">{bandLabel[latestBand!]}</Chip>
-                <span className="text-[12.5px] text-ink-soft">{relDay(latest.at)} {fmtTime(latest.at)}</span>
-              </div>
-            </>
-          ) : (
-            <p className="mt-1 text-[14px] text-ink-soft">No readings yet. Tell Kin your number.</p>
-          )}
-        </div>
-      </motion.section>
-
       {/* Meds */}
-      <motion.section {...rise(3)} className="rounded-[28px] bg-bg-soft p-5" aria-label="Today's meds">
+      <motion.section {...rise(3)} className="order-3 rounded-[28px] bg-bg-soft p-5 @3xl:order-none" aria-label="Today's meds">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-[18px] font-semibold">Today&apos;s meds</h2>
           <button className="press text-[14px] font-medium text-blue-ink" onClick={() => nav.setTab("meds")}>See all</button>
@@ -184,8 +161,37 @@ export function Home({ nav }: { nav: Nav }) {
         )}
       </motion.section>
 
+      </div>
+
+      {/* Right column on wide screens */}
+      <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
+      {/* Glucose */}
+      <motion.section {...rise(2)} className="order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 @3xl:order-none" aria-label="Glucose">
+        <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
+          <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
+          <span className="text-[11px] text-ink-soft">in range · 7d</span>
+        </TIRRing>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-ink-soft">Latest glucose</p>
+          {latest ? (
+            <>
+              <p className="font-display text-[34px] leading-none font-semibold tracking-[-0.03em]">
+                {fromMgdl(latest.value!, units)}
+                <span className="ml-1 text-[14px] font-medium text-ink-soft">{unitLabel(units)}</span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <Chip tone={bandTone[latestBand!]} className="h-7 text-[12.5px]">{bandLabel[latestBand!]}</Chip>
+                <span className="text-[12.5px] text-ink-soft">{relDay(latest.at)} {fmtTime(latest.at)}</span>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-[14px] text-ink-soft">No readings yet. Tell Kin your number.</p>
+          )}
+        </div>
+      </motion.section>
+
       {/* Water + appointment */}
-      <motion.div {...rise(4)} className="grid grid-cols-2 gap-3">
+      <motion.div {...rise(4)} className="order-4 grid grid-cols-2 gap-3 @3xl:order-none">
         <section className="rounded-[28px] bg-bg-soft p-4" aria-label="Water">
           <div className="flex items-center justify-between">
             <IconCircle tone="blue" size={32}><Droplets size={16} /></IconCircle>
@@ -210,7 +216,7 @@ export function Home({ nav }: { nav: Nav }) {
       </motion.div>
 
       {/* Quick actions */}
-      <motion.section {...rise(5)} aria-label="Quick actions">
+      <motion.section {...rise(5)} className="order-5 @3xl:order-none" aria-label="Quick actions">
         <div className="grid grid-cols-4 gap-2">
           {[
             { label: "Log", icon: <Plus size={20} />, tone: "ink" as const, on: () => nav.open({ name: "log" }) },
@@ -226,11 +232,12 @@ export function Home({ nav }: { nav: Nav }) {
         </div>
       </motion.section>
 
-      <button onClick={() => nav.open({ name: "memory" })} className="press flex w-full items-center justify-between rounded-[22px] px-4 py-3 text-left ring-1 ring-line">
+      <button onClick={() => nav.open({ name: "memory" })} className="press order-6 flex w-full @3xl:order-none items-center justify-between rounded-[22px] px-4 py-3 text-left ring-1 ring-line hover:bg-bg-soft">
         <span className="text-[14px]"><b className="font-semibold">What Kin remembers</b> <span className="text-ink-soft">· see, edit, delete</span></span>
         <ChevronRight size={18} className="text-ink-soft" />
       </button>
-      <p className="px-2 text-center text-[11.5px] text-ink-soft">Kin is not medical advice.</p>
+      </div>
+      <p className="order-7 px-2 text-center text-[11.5px] text-ink-soft @3xl:order-none @3xl:col-span-2 @3xl:pt-4">Kin is not medical advice.</p>
       <span className="sr-only">{startOfDay(now)}</span>
     </div>
   );
