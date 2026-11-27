@@ -14,7 +14,9 @@ export const EYE = { lx: 84, rx: 116, y: 140, rxR: 6.2, ryR: 8.6 };
 
 export const COLORS = {
   body: "#8CC8FF",
+  bodyShade: "#6DB4F5",
   face: "#5AAEFF",
+  faceShade: "#4097EC",
   highlight: "#B9DEFF",
   eye: "#1E1E1E",
   limb: "#2B2B2B",

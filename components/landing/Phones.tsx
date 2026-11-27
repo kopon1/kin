@@ -1,5 +1,7 @@
 "use client";
 import gsap from "gsap";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { motion } from "motion/react";
 import { CalendarDays, Check, MessageCircle, Pill, Sparkles } from "lucide-react";
 import { Reveal, useLoopInView } from "./motion";
 import { KinMark } from "@/components/kin/KinMark";
@@ -216,25 +218,79 @@ const ITEMS = [
   { label: "Calendar", color: "text-orange-ink", icon: <CalendarDays size={18} />, el: <CalendarScreen /> },
 ];
 
+const SNAP = { type: "spring", stiffness: 260, damping: 26, mass: 0.9 } as const;
+const MD = "(min-width: 768px)";
+function useIsMd() {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(MD);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(MD).matches,
+    () => true,
+  );
+}
+
+/** Family-style phone row: one card is active (taller, phone lifted, coloured label),
+ *  auto-advancing every few seconds; hover pauses, click selects. On mobile all cards are open. */
 export function Phones() {
+  const [active, setActive] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const md = useIsMd();
+
+  useEffect(() => {
+    if (paused || !md) return;
+    const id = setInterval(() => setActive((a) => (a + 1) % ITEMS.length), 5500);
+    return () => clearInterval(id);
+  }, [paused, md]);
+
   return (
     <section id="phones" className="scroll-mt-10 border-t border-[#F2F0ED]">
       <div className="mx-auto max-w-[1080px] px-6 py-24 md:py-32">
         <Reveal>
           <h2 data-reveal className="text-h2 max-w-[700px] text-[#121212]">Log, remember, remind. All in one place.</h2>
         </Reveal>
-        <Reveal className="mt-12 grid gap-8 md:grid-cols-3" stagger={0.1}>
-          {ITEMS.map((it) => (
-            <div key={it.label} data-reveal className="flex flex-col items-center">
-              <div className="flex h-[420px] w-full items-start justify-center overflow-hidden rounded-[28px] bg-bg-soft pt-8">
-                <PhoneFrame width={236}>{it.el}</PhoneFrame>
+        <Reveal className="mt-12 grid items-start gap-8 md:grid-cols-3 md:gap-6" stagger={0.1}>
+          {ITEMS.map((it, i) => {
+            const on = !md || i === active;
+            return (
+              <div
+                key={it.label}
+                data-reveal
+                className="flex flex-col items-center"
+                onMouseEnter={() => {
+                  setPaused(true);
+                  setActive(i);
+                }}
+                onMouseLeave={() => setPaused(false)}
+              >
+                <motion.button
+                  type="button"
+                  onClick={() => setActive(i)}
+                  aria-pressed={on}
+                  aria-label={`Show ${it.label}`}
+                  className="relative flex w-full cursor-pointer items-start justify-center overflow-hidden rounded-[28px] bg-bg-soft pt-8 text-left outline-offset-4"
+                  initial={false}
+                  animate={{ height: on ? 500 : 420 }}
+                  transition={SNAP}
+                >
+                  <motion.div initial={false} animate={{ y: on ? -46 : 0 }} transition={SNAP} className="origin-top">
+                    <PhoneFrame width={236}>{it.el}</PhoneFrame>
+                  </motion.div>
+                </motion.button>
+                <motion.p
+                  initial={false}
+                  animate={{ opacity: on ? 1 : 0.55, y: on ? 0 : -4 }}
+                  transition={SNAP}
+                  className={"mt-5 flex items-center gap-2 text-[18px] font-medium transition-colors duration-300 " + (on ? it.color : "text-ink-soft")}
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-current/10">{it.icon}</span>
+                  {it.label}
+                </motion.p>
               </div>
-              <p className={"mt-5 flex items-center gap-2 text-[18px] font-medium " + it.color}>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-current/10">{it.icon}</span>
-                {it.label}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </Reveal>
       </div>
     </section>

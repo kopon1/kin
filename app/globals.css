@@ -185,7 +185,58 @@ svg.lucide[stroke-width="2"] {
   scrollbar-width: none;
 }
 
+
+/* ── Companion buddy motion (components/art/Companions.tsx) ───────────────── */
+/* Arms pivot at the shoulder: resting arms hang down-left (shoulder = top-right of the path box),
+   waving arms point up-right (shoulder = bottom-left). */
+.buddy-sway,
+.buddy-wave,
+.buddy-blink,
+.buddy-ripple {
+  transform-box: fill-box;
+}
+.buddy-sway {
+  transform-origin: 100% 0%;
+  animation: buddy-sway 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.buddy-wave {
+  transform-origin: 0% 100%;
+  animation: buddy-wave 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.buddy-blink {
+  transform-origin: 50% 50%;
+  animation: buddy-blink 4.8s ease-in-out infinite;
+}
+.buddy-ripple {
+  transform-origin: 50% 50%;
+  animation: buddy-ripple 2.4s ease-in-out infinite;
+}
+@keyframes buddy-sway {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: 9deg; }
+}
+@keyframes buddy-wave {
+  0%, 55%, 100% { rotate: 0deg; }
+  65% { rotate: -22deg; }
+  75% { rotate: 6deg; }
+  85% { rotate: -16deg; }
+}
+@keyframes buddy-blink {
+  0%, 92%, 100% { scale: 1 1; }
+  95% { scale: 1 0.1; }
+}
+@keyframes buddy-ripple {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  50% { translate: 0 -1px; scale: 1.02 0.8; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .buddy-sway,
+  .buddy-wave,
+  .buddy-blink,
+  .buddy-ripple {
+    animation: none;
+  }
   .shimmer {
     animation: none;
     -webkit-text-fill-color: currentColor;

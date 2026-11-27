@@ -1,8 +1,9 @@
 /* Original flat companions and confetti for Kin's world.
  * Each part is an SVG <g> centered near 0,0 so it can be placed inside a bigger scene,
- * or wrapped by <Standalone>. Flat fills, charcoal noodle limbs, dot eyes.
+ * or wrapped by <Standalone>. Flat fills with cel shading (darker crescent lower-right),
+ * charcoal noodle limbs that sway, dot eyes that blink. Motion is CSS (globals.css, buddy-*).
  */
-import type { ReactNode, SVGProps } from "react";
+import { cloneElement, useId, type ReactElement, type ReactNode, type SVGProps } from "react";
 import { STAR_D, SPARKLE_D } from "@/components/kin/Kin";
 
 const INK = "#2B2B2B";
@@ -26,7 +27,8 @@ function T({ x = 0, y = 0, s = 1, r = 0, children, ...rest }: G & { children: Re
   );
 }
 
-function DotEyes({ dx = 7, y = 0, r = 2.6, happy = false }: { dx?: number; y?: number; r?: number; happy?: boolean }) {
+/** Dot eyes that blink every few seconds (CSS `buddy-blink`, staggered by `delay`). */
+function DotEyes({ dx = 7, y = 0, r = 2.6, happy = false, delay = 0 }: { dx?: number; y?: number; r?: number; happy?: boolean; delay?: number }) {
   if (happy)
     return (
       <g stroke={INK} strokeWidth={2.6} strokeLinecap="round" fill="none">
@@ -35,7 +37,7 @@ function DotEyes({ dx = 7, y = 0, r = 2.6, happy = false }: { dx?: number; y?: n
       </g>
     );
   return (
-    <g fill={INK}>
+    <g fill={INK} className="buddy-blink" style={{ animationDelay: `${delay}s` }}>
       <ellipse cx={-dx} cy={y} rx={r} ry={r * 1.3} />
       <ellipse cx={dx} cy={y} rx={r} ry={r * 1.3} />
     </g>
@@ -44,37 +46,67 @@ function DotEyes({ dx = 7, y = 0, r = 2.6, happy = false }: { dx?: number; y?: n
 
 const limb = { stroke: INK, strokeWidth: 5, strokeLinecap: "round" as const, fill: "none" };
 
-/** Pill capsule with legs */
+/** A noodle arm that swings from its shoulder (CSS `buddy-wave`). Drawn behind the body. */
+function Arm({ d, wave = false, delay = 0 }: { d: string; wave?: boolean; delay?: number }) {
+  return <path d={d} {...limb} className={wave ? "buddy-wave" : "buddy-sway"} style={{ animationDelay: `${delay}s` }} />;
+}
+
+/** Flat cel shading: the shape in a darker tone, with a lit copy shifted up-left on top and
+ *  clipped to the shape, so a crescent of shade is left on the lower-right edge. */
+export function Shaded({ shape, fill, shade, dx = -5, dy = -5 }: { shape: ReactElement<SVGProps<SVGElement>>; fill: string; shade: string; dx?: number; dy?: number }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <g>
+      <clipPath id={id}>{shape}</clipPath>
+      {cloneElement(shape, { fill: shade })}
+      <g clipPath={`url(#${id})`}>
+        <g transform={`translate(${dx} ${dy})`}>{cloneElement(shape, { fill })}</g>
+      </g>
+    </g>
+  );
+}
+
+const SHADE = {
+  orange: "#E2450E",
+  white: "#E9E4DC",
+  sky: "#5FB0F2",
+  glass: "#CFE4F7",
+  butter: "#F2B94F",
+};
+
+/** Pill capsule with arms and legs */
 export function PillBuddy(p: G) {
   return (
     <T {...p}>
+      <Arm d="M-14 -2 Q-28 2 -32 14" delay={0.3} />
+      <Arm d="M14 -8 Q28 -16 31 -30" wave delay={0.9} />
       <path d="M-6 26 Q-8 36 -12 42" {...limb} />
       <path d="M6 26 Q9 36 12 41" {...limb} />
       <rect x={-19} y={38} width={13} height={7} rx={3.5} fill={PALETTE.butter} />
       <rect x={7} y={37} width={13} height={7} rx={3.5} fill={PALETTE.butter} />
       <g transform="rotate(-18)">
-        <rect x={-18} y={-34} width={36} height={68} rx={18} fill={PALETTE.white} />
-        <path d="M-18 0 H18 V16 A18 18 0 0 1 -18 16 Z" fill={PALETTE.orange} />
-        <rect x={-11} y={-26} width={5} height={16} rx={2.5} fill={PALETTE.cream} />
-        <rect x={-18} y={-34} width={36} height={68} rx={18} fill="none" stroke="#ECEAE6" strokeWidth={2} />
+        <Shaded shape={<rect x={-18} y={-34} width={36} height={68} rx={18} />} fill={PALETTE.white} shade={SHADE.white} dx={-4} dy={-3} />
+        <Shaded shape={<path d="M-18 0 H18 V16 A18 18 0 0 1 -18 16 Z" />} fill={PALETTE.orange} shade={SHADE.orange} dx={-4} dy={-3} />
+        <rect x={-11} y={-26} width={5} height={16} rx={2.5} fill={PALETTE.white} opacity={0.9} />
+        <rect x={-18} y={-34} width={36} height={68} rx={18} fill="none" stroke="#E4DFD6" strokeWidth={2} />
       </g>
-      <DotEyes y={-10} dx={6} />
+      <DotEyes y={-10} dx={6} delay={0.4} />
     </T>
   );
 }
+
+const HEART_D =
+  "M0 30 C-8 24 -34 8 -34 -10 C-34 -24 -24 -32 -14 -32 C-7 -32 -2 -28 0 -23 C2 -28 7 -32 14 -32 C24 -32 34 -24 34 -10 C34 8 8 24 0 30 Z";
 
 /** Heart buddy */
 export function HeartBuddy({ happy = true, ...p }: G & { happy?: boolean }) {
   return (
     <T {...p}>
-      <path d="M-14 6 Q-28 10 -30 24" {...limb} />
-      <path d="M14 6 Q26 0 30 -12" {...limb} />
-      <path
-        d="M0 30 C-8 24 -34 8 -34 -10 C-34 -24 -24 -32 -14 -32 C-7 -32 -2 -28 0 -23 C2 -28 7 -32 14 -32 C24 -32 34 -24 34 -10 C34 8 8 24 0 30 Z"
-        fill={PALETTE.orange}
-      />
+      <Arm d="M-28 6 Q-40 12 -42 26" delay={0.2} />
+      <Arm d="M28 0 Q42 -6 46 -20" wave delay={1.4} />
+      <Shaded shape={<path d={HEART_D} />} fill={PALETTE.orange} shade={SHADE.orange} dx={-5} dy={-5} />
       <path d="M-24 -16 C-24 -22 -20 -26 -15 -26" stroke="#FF8A5C" strokeWidth={5} strokeLinecap="round" fill="none" />
-      <DotEyes y={-6} dx={8} happy={happy} />
+      <DotEyes y={-6} dx={8} happy={happy} delay={1.1} />
     </T>
   );
 }
@@ -83,12 +115,20 @@ export function HeartBuddy({ happy = true, ...p }: G & { happy?: boolean }) {
 export function CalendarBuddy(p: G) {
   return (
     <T {...p}>
-      <rect x={-30} y={-28} width={60} height={58} rx={14} fill={PALETTE.white} />
-      <rect x={-30} y={-28} width={60} height={58} rx={14} fill="none" stroke="#ECEAE6" strokeWidth={2} />
-      <path d="M-30 -14 V-16 A12 12 0 0 1 -18 -28 H18 A12 12 0 0 1 30 -16 V-10 H-30 Z" fill={PALETTE.orange} />
+      <Arm d="M-28 8 Q-42 12 -44 24" delay={0.6} />
+      <Arm d="M28 8 Q42 2 45 -12" wave delay={0.1} />
+      <Shaded shape={<rect x={-30} y={-28} width={60} height={58} rx={14} />} fill={PALETTE.white} shade={SHADE.white} dx={-5} dy={-4} />
+      <Shaded
+        shape={<path d="M-30 -14 V-16 A12 12 0 0 1 -18 -28 H18 A12 12 0 0 1 30 -16 V-10 H-30 Z" />}
+        fill={PALETTE.orange}
+        shade={SHADE.orange}
+        dx={-4}
+        dy={-3}
+      />
+      <rect x={-30} y={-28} width={60} height={58} rx={14} fill="none" stroke="#E4DFD6" strokeWidth={2} />
       <rect x={-16} y={-36} width={6} height={14} rx={3} fill={INK} />
       <rect x={10} y={-36} width={6} height={14} rx={3} fill={INK} />
-      <DotEyes y={6} dx={9} />
+      <DotEyes y={6} dx={9} delay={2.2} />
       <path d="M-5 16 Q0 20 5 16" stroke={INK} strokeWidth={2.6} strokeLinecap="round" fill="none" />
     </T>
   );
@@ -98,11 +138,19 @@ export function CalendarBuddy(p: G) {
 export function GlassBuddy(p: G) {
   return (
     <T {...p}>
-      <path d="M-16 4 Q-28 8 -30 20" {...limb} />
+      <Arm d="M-20 6 Q-32 10 -34 22" delay={0.8} />
+      <Arm d="M20 6 Q32 0 35 -12" wave delay={2} />
       <path d="M-24 -30 L24 -30 L18 32 Q17 38 11 38 L-11 38 Q-17 38 -18 32 Z" fill="#E5F2FF" />
-      <path d="M-21.5 -6 L21.5 -6 L18 32 Q17 38 11 38 L-11 38 Q-17 38 -18 32 Z" fill={PALETTE.sky} />
+      <Shaded
+        shape={<path d="M-21.5 -6 L21.5 -6 L18 32 Q17 38 11 38 L-11 38 Q-17 38 -18 32 Z" />}
+        fill={PALETTE.sky}
+        shade={SHADE.sky}
+        dx={-5}
+        dy={-4}
+      />
+      <path d="M-21.5 -6 Q-11 -10 0 -6 T21.5 -6" fill="none" stroke="#B8DDFF" strokeWidth={2.5} strokeLinecap="round" className="buddy-ripple" />
       <rect x={-17} y={-24} width={5} height={14} rx={2.5} fill="#fff" />
-      <DotEyes y={10} dx={7} />
+      <DotEyes y={10} dx={7} delay={1.6} />
     </T>
   );
 }
@@ -111,7 +159,9 @@ export function GlassBuddy(p: G) {
 export function StarBuddy(p: G) {
   return (
     <T {...p}>
-      <path d={STAR_D} transform="scale(1.6)" fill={PALETTE.butter} />
+      <g transform="scale(1.6)">
+        <Shaded shape={<path d={STAR_D} />} fill={PALETTE.butter} shade={SHADE.butter} dx={-2.5} dy={-2.5} />
+      </g>
       <DotEyes y={2} dx={6} r={2.2} happy />
     </T>
   );
@@ -123,7 +173,7 @@ export function Bee(p: G) {
     <T {...p}>
       <ellipse cx={-4} cy={-14} rx={8} ry={10} fill={PALETTE.cream} transform="rotate(-20 -4 -14)" />
       <ellipse cx={6} cy={-15} rx={7} ry={9} fill={PALETTE.cream} transform="rotate(15 6 -15)" />
-      <rect x={-18} y={-11} width={36} height={22} rx={11} fill={PALETTE.butter} />
+      <Shaded shape={<rect x={-18} y={-11} width={36} height={22} rx={11} />} fill={PALETTE.butter} shade={SHADE.butter} dx={-3} dy={-3} />
       <path d="M2 -11 H8 V11 H2 Z M11 -10 H15 V10 H11 Z" fill={PALETTE.orange} />
       <path d="M18 0 L25 -3 L25 3 Z" fill={INK} />
       <circle cx={-10} cy={-2} r={2} fill={INK} />
@@ -136,7 +186,7 @@ export function Bee(p: G) {
 export function PlateBuddy(p: G) {
   return (
     <T {...p}>
-      <ellipse cx={0} cy={6} rx={36} ry={14} fill={PALETTE.white} />
+      <Shaded shape={<ellipse cx={0} cy={6} rx={36} ry={14} />} fill={PALETTE.white} shade={SHADE.white} dx={-3} dy={-4} />
       <ellipse cx={0} cy={6} rx={36} ry={14} fill="none" stroke="#ECEAE6" strokeWidth={2} />
       <circle cx={-10} cy={-2} r={10} fill={PALETTE.green} />
       <circle cx={8} cy={-4} r={9} fill={PALETTE.orange} />

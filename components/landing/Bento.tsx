@@ -206,12 +206,15 @@ function FriendlyDemo() {
   const ref = useLoopInView((root) => {
     const track = root.querySelector(".fc-track") as HTMLElement;
     const items = gsap.utils.toArray<HTMLElement>(".fc-item", root);
+    const icons = gsap.utils.toArray<HTMLElement>(".fc-icon", root);
     const step = 96;
     const n = CAROUSEL.length;
     const tl = gsap.timeline({ repeat: -1 });
     for (let i = 0; i < n; i++) {
-      tl.to(track, { x: -(i + 1) * step, duration: 0.7, ease: "expo.out" }, i * 1.6)
-        .to(items, { scale: (j: number) => (j === i + 3 ? 1.22 : 0.92), duration: 0.7, ease: "expo.out" }, i * 1.6);
+      tl.to(track, { x: -(i + 1) * step, duration: 0.75, ease: "expo.out" }, i * 1.6)
+        .to(items, { scale: (j: number) => (j === i + 3 ? 1.22 : 0.92), duration: 0.6, ease: "back.out(2.2)" }, i * 1.6)
+        // the newly centered icon does a little hop + wiggle when it snaps in
+        .fromTo(icons[(i + 3) % icons.length], { y: 0, rotate: 0 }, { keyframes: [{ y: -6, rotate: -8, duration: 0.16, ease: "power2.out" }, { y: 0, rotate: 0, duration: 0.5, ease: "elastic.out(1, 0.35)" }] }, i * 1.6 + 0.12);
     }
     tl.set(track, { x: 0 }).set(items, { scale: (j: number) => (j === 2 ? 1.22 : 0.92) });
     gsap.set(items, { scale: (j: number) => (j === 2 ? 1.22 : 0.92) });
@@ -220,10 +223,12 @@ function FriendlyDemo() {
   const list = [...CAROUSEL, ...CAROUSEL];
   return (
     <div ref={ref} className="relative h-[140px] w-full overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
-      <div className="fc-track absolute top-1/2 left-[calc(50%-240px)] flex -translate-y-1/2 gap-4">
+      <div className="fc-track absolute top-1/2 left-[calc(50%-232px)] flex -translate-y-1/2 gap-4">
         {list.map((c, i) => (
           <span key={i} className="fc-item flex h-[80px] w-[80px] shrink-0 items-center justify-center rounded-full" style={{ background: c.bg }}>
-            <FlatIcon name={c.icon} size={44} />
+            <span className="fc-icon inline-flex">
+              <FlatIcon name={c.icon} size={46} />
+            </span>
           </span>
         ))}
       </div>

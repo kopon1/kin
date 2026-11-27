@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { BODY_PATH, FACE_PATH, HIGHLIGHT_PATH, EYE, COLORS } from "./shapes";
@@ -47,6 +47,7 @@ export function Kin({
   title = "Kin",
 }: KinProps) {
   const scope = useRef<SVGSVGElement>(null);
+  const uid = "k" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const q = (sel: string) => scope.current?.querySelector(sel) ?? null;
 
   // ── Mood + action timelines ──────────────────────────────────────────────
@@ -266,6 +267,97 @@ export function Kin({
     };
   }, [mood]);
 
+  // ── Micro-expressions: every 2.5 to 5s a small random face change, then back ──
+  useEffect(() => {
+    if (mood === "sleepy" || action === "walk" || action === "peek" || prefersReducedMotion()) return;
+    const el = scope.current;
+    if (!el) return;
+    const $ = (sel: string) => el.querySelector(sel);
+    const eyes = $(".k-eyes"), open = $(".k-eyes-open"), happyEyes = $(".k-eyes-happy"), eyeR = $(".k-eye-r");
+    const smile = $(".k-mouth-smile"), grin = $(".k-mouth-grin"), frown = $(".k-mouth-frown"), mouthO = $(".k-mouth-o");
+    const cheeks = $(".k-cheeks"), bob = $(".k-bob");
+    const happyMood = mood === "happy" || mood === "celebrate";
+    const baseMouth = mood === "concerned" ? frown : happyMood ? grin : smile;
+    const restX = mood === "thinking" ? 2.5 : 0;
+    const swap = (tl: gsap.core.Timeline, from: Element | null, to: Element | null, at: number | string, d = 0.12) =>
+      tl.to(from, { opacity: 0, duration: d }, at).to(to, { opacity: 1, duration: d }, "<");
+
+    const glance = () => {
+      const dir = Math.random() < 0.5 ? -5 : 5;
+      return gsap
+        .timeline()
+        .to(eyes, { x: dir, duration: 0.16, ease: "power3.out" })
+        .to(eyes, { x: -dir * 0.6, duration: 0.2, ease: "power3.out" }, "+=0.55")
+        .to(eyes, { x: restX, duration: 0.3, ease: "back.out(2)" }, "+=0.45");
+    };
+    const wink = () => {
+      const tl = gsap.timeline();
+      tl.to(eyeR, { scaleY: 0.1, svgOrigin: `${EYE.rx} ${EYE.y}`, duration: 0.09, ease: "power2.in" });
+      if (baseMouth !== grin) swap(tl, baseMouth, grin, "<");
+      tl.to(eyeR, { scaleY: 1, svgOrigin: `${EYE.rx} ${EYE.y}`, duration: 0.16, ease: "back.out(3)" }, "+=0.32");
+      if (baseMouth !== grin) swap(tl, grin, baseMouth, "+=0.25");
+      return tl;
+    };
+    const surprise = () => {
+      const tl = gsap.timeline();
+      swap(tl, baseMouth, mouthO, 0, 0.08);
+      tl.to(eyes, { scale: 1.16, svgOrigin: `100 ${EYE.y}`, duration: 0.14, ease: "back.out(3)" }, 0)
+        .to(bob, { y: -5, duration: 0.14, ease: "power2.out" }, 0)
+        .to(bob, { y: 0, duration: 0.45, ease: "elastic.out(1, 0.45)" }, 0.2)
+        .to(eyes, { scale: 1, svgOrigin: `100 ${EYE.y}`, duration: 0.3, ease: "power2.inOut" }, 0.85);
+      swap(tl, mouthO, baseMouth, 0.85, 0.12);
+      return tl;
+    };
+    const delight = () => {
+      const tl = gsap.timeline();
+      swap(tl, open, happyEyes, 0);
+      swap(tl, baseMouth, grin, 0);
+      tl.to(cheeks, { opacity: 1, duration: 0.25 }, 0).to(bob, { rotation: -4, svgOrigin: "100 250", duration: 0.3, ease: "sine.inOut" }, 0);
+      tl.to(bob, { rotation: 0, svgOrigin: "100 250", duration: 0.45, ease: "back.out(2)" }, 1.1);
+      swap(tl, happyEyes, open, 1.15);
+      swap(tl, grin, baseMouth, 1.15);
+      tl.to(cheeks, { opacity: 0, duration: 0.3 }, 1.15);
+      return tl;
+    };
+    const hum = () =>
+      gsap
+        .timeline()
+        .to(bob, { rotation: 5, svgOrigin: "100 250", duration: 0.35, ease: "sine.inOut" })
+        .to(bob, { rotation: -4, svgOrigin: "100 250", duration: 0.5, ease: "sine.inOut" })
+        .to(bob, { rotation: 0, svgOrigin: "100 250", duration: 0.4, ease: "back.out(2)" });
+    const blush = () =>
+      gsap.timeline().to(cheeks, { scale: 1.25, svgOrigin: "100 158", duration: 0.2, ease: "back.out(3)" }).to(cheeks, { scale: 1, svgOrigin: "100 158", duration: 0.4, ease: "power2.out" }, "+=0.5");
+    const sigh = () =>
+      gsap
+        .timeline()
+        .to(eyes, { y: 4, duration: 0.4, ease: "sine.inOut" })
+        .to(bob, { scaleY: 0.96, svgOrigin: "100 250", duration: 0.4, ease: "sine.inOut" }, "<")
+        .to(eyes, { y: 2, duration: 0.6, ease: "sine.inOut" }, "+=0.3")
+        .to(bob, { scaleY: 1, svgOrigin: "100 250", duration: 0.6, ease: "sine.inOut" }, "<");
+
+    const pool =
+      mood === "concerned"
+        ? [glance, sigh, glance]
+        : happyMood
+          ? [hum, blush, glance, surprise]
+          : mood === "thinking"
+            ? [glance, hum, surprise]
+            : [glance, wink, surprise, delight, hum, glance];
+    let call: gsap.core.Tween | null = null;
+    let current: gsap.core.Timeline | null = null;
+    const next = () => {
+      call = gsap.delayedCall(gsap.utils.random(2.5, 5), () => {
+        current = pool[Math.floor(Math.random() * pool.length)]();
+        next();
+      });
+    };
+    next();
+    return () => {
+      call?.kill();
+      current?.progress(1).kill();
+    };
+  }, [mood, action]);
+
   // ── Look toward the pointer (max 2px), return after 2s idle ──────────────
   useEffect(() => {
     if (!followPointer || mood === "sleepy" || mood === "thinking") return;
@@ -387,8 +479,18 @@ export function Kin({
               strokeLinecap="round"
               fill="none"
             />
-            <path className="k-body" d={BODY_PATH} fill={COLORS.body} />
-            <path className="k-face" d={FACE_PATH} fill={COLORS.face} />
+            {/* cel shading: darker body underneath, lit body shifted up-left on top, clipped to the
+                silhouette, leaves a shaded crescent on the lower-right; same trick for the face */}
+            <clipPath id={`${uid}-b`}>
+              <path d={BODY_PATH} />
+            </clipPath>
+            <clipPath id={`${uid}-f`}>
+              <path d={FACE_PATH} />
+            </clipPath>
+            <path className="k-body" d={BODY_PATH} fill={COLORS.bodyShade} />
+            <path d={BODY_PATH} fill={COLORS.body} clipPath={`url(#${uid}-b)`} transform="translate(-9 -7)" />
+            <path className="k-face" d={FACE_PATH} fill={COLORS.faceShade} />
+            <path d={FACE_PATH} fill={COLORS.face} clipPath={`url(#${uid}-f)`} transform="translate(-6 -5)" />
             <path d={HIGHLIGHT_PATH} fill={COLORS.highlight} />
 
             <g className="k-look">
@@ -423,6 +525,7 @@ export function Kin({
               <path className="k-mouth-smile" d="M94 160 Q100 165 106 160" stroke={COLORS.eye} strokeWidth={3.4} strokeLinecap="round" fill="none" />
               <path className="k-mouth-frown" d="M94 164 Q100 159 106 164" stroke={COLORS.eye} strokeWidth={3.4} strokeLinecap="round" fill="none" opacity={0} />
               <path className="k-mouth-grin" d="M91 158 Q100 158 109 158 Q107 170 100 170 Q93 170 91 158 Z" fill={COLORS.eye} opacity={0} />
+              <ellipse className="k-mouth-o" cx={100} cy={163} rx={4.2} ry={5.2} fill={COLORS.eye} opacity={0} />
             </g>
           </g>
         </g>
