@@ -180,8 +180,8 @@ export function Intro() {
       className="no-print fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center overflow-hidden"
     >
       {/* iris: the white cover is this circle's box-shadow; growing the circle opens the hole */}
-      <div className="i-iris pointer-events-none absolute top-[46%] left-1/2 h-0 w-0 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_200vmax_#fff]" />
-      <div className="i-backdrop pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,#eef6ff_0,transparent_55%)]" />
+      <div className="i-iris pointer-events-none absolute top-1/2 left-1/2 h-0 w-0 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_200vmax_#fff]" />
+      <div className="i-backdrop pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,#eef6ff_0,transparent_55%)]" />
 
       <div className="i-stage invisible relative aspect-square w-[min(400px,88vw)]">
         <svg viewBox={`${-U / 2} ${-U / 2} ${U} ${U}`} className="absolute inset-0 h-full w-full overflow-visible">
@@ -227,15 +227,18 @@ export function Intro() {
         })}
       </div>
 
-      <div className="i-word invisible mt-2 flex flex-col items-center">
-        <p className="overflow-hidden font-display text-[40px] leading-none font-semibold tracking-[-0.04em]">
-          {"Kin".split("").map((c, i) => (
-            <span key={i} className="i-letter inline-block">
-              {c}
-            </span>
-          ))}
-        </p>
-        <p className="i-sub mt-3 text-[15px] text-ink-soft">Connecting your day…</p>
+      {/* the stage is the only thing in flow, so the ring sits at the exact center of the screen */}
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(50%+min(200px,44vw)+8px)] flex justify-center">
+        <div className="i-word invisible flex flex-col items-center">
+          <p className="overflow-hidden font-display text-[40px] leading-none font-semibold tracking-[-0.04em]">
+            {"Kin".split("").map((c, i) => (
+              <span key={i} className="i-letter inline-block">
+                {c}
+              </span>
+            ))}
+          </p>
+          <p className="i-sub mt-3 text-[15px] text-ink-soft">Connecting your day…</p>
+        </div>
       </div>
 
       <p className="absolute bottom-6 text-[12.5px] text-ink-soft/70">Tap to skip</p>

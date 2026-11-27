@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Pencil, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
+import { Check, List, Network, Pencil, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { upsertMemory } from "@/lib/memory";
 import type { Memory as Mem, MemoryCategory } from "@/lib/types";
@@ -11,6 +11,7 @@ import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { Input, Select } from "@/components/ui/Field";
 import { ScreenHeader } from "../ScreenHeader";
 import { EmptyState } from "../EmptyState";
+import { MemoryGraph } from "../MemoryGraph";
 import { cn } from "@/lib/cn";
 
 const CATS: { id: MemoryCategory; label: string; tone: ChipTone }[] = [
@@ -26,6 +27,9 @@ const CATS: { id: MemoryCategory; label: string; tone: ChipTone }[] = [
 
 export function Memory({ onBack }: { onBack: () => void }) {
   const mems = useLiveQuery(() => db.memories.toArray(), [], [] as Mem[]);
+  const meds = useLiveQuery(() => db.meds.filter((m) => m.active).toArray(), [], []);
+  const appts = useLiveQuery(() => db.appointments.where("at").above(Date.now()).sortBy("at"), [], []);
+  const [view, setView] = useState<"graph" | "list">("graph");
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
@@ -34,9 +38,34 @@ export function Memory({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="pb-10">
-      <ScreenHeader title="What Kin remembers" onBack={onBack} right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add</Button>} />
+      <ScreenHeader title="What Kin remembers" onBack={onBack} right={<Button size="sm" icon={<Plus size={16} />} onClick={() => { setAdding(true); setView("list"); }}>Add</Button>} />
       <p className="-mt-1 mb-4 px-5 text-[14px] text-ink-soft">Stored only on this device. Edit or delete anything; deleted memories stop influencing Kin right away.</p>
-      <div className="space-y-5 px-4">
+      {mems.length > 0 && (
+        <div className="mb-4 px-4">
+          <div role="tablist" aria-label="Memory view" className="relative inline-grid grid-cols-2 rounded-full bg-btn-soft p-1">
+            {(["graph", "list"] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={cn("relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-colors", view === v ? "text-white" : "text-ink-soft")}
+              >
+                {view === v && <motion.span layoutId="mem-view" className="absolute inset-0 -z-10 rounded-full bg-btn" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+                {v === "graph" ? <Network size={14} /> : <List size={14} />}
+                {v === "graph" ? "Second brain" : "List"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {view === "graph" && mems.length > 0 && (
+        <div className="mb-5 px-4">
+          <MemoryGraph mems={mems} meds={meds} appts={appts} />
+          <p className="mt-2 px-1 text-[12.5px] text-ink-soft">Tap a memory to see what it connects to. Tap a category to focus it.</p>
+        </div>
+      )}
+      <div className={cn("space-y-5 px-4", view === "graph" && mems.length > 0 && "hidden")}>
         <AnimatePresence>
           {adding && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">

@@ -277,8 +277,29 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
         fact: cap(`Feels ${f2[1].toLowerCase()} when they ${f2[2].replace(/\bmy\b/gi, "their")}`),
         category: "health",
       });
-    const p = s.match(/^\s*my\s+(doctor|endo(?:crinologist)?|nurse|daughter|son|wife|husband|partner|mom|dad|sister|brother)(?:'s name)?\s+is\s+(.{2,60}?)[.!]?\s*$/i);
+    const p = s.match(
+      /^\s*(?:and\s+)?my\s+(doctor|endo(?:crinologist)?|nurse|pharmacist|daughter|son|wife|husband|partner|boyfriend|girlfriend|mom|mum|dad|sister|brother|grandma|grandpa|grandmother|grandfather|aunt|uncle|cousin|friend|best friend|neighbou?r|coach|dog|cat)(?:'s name)?\s+is\s+(?:called\s+|named\s+)?(.{2,60}?)[.!]?\s*$/i,
+    );
     if (p) out.memories.push({ fact: cap(`Their ${p[1].toLowerCase()} is ${p[2]}`), category: "people" });
+    // "Remember that …" / "Please remember …": explicit requests always become memories
+    const r = s.match(/^\s*(?:please\s+|can you\s+|kin,?\s+)?remember\s+(?:that\s+)?(.{4,160}?)[.!?]?\s*$/i);
+    if (r) {
+      const fact = r[1]
+        .replace(/^i'?m\b/i, "they're")
+        .replace(/^i\s+am\b/i, "they are")
+        .replace(/^i\s+/i, "they ")
+        .replace(/\bmy\b/gi, "their")
+        .replace(/\bme\b/gi, "them");
+      out.memories.push({ fact: cap(fact), category: /eat|food|breakfast|lunch|dinner|snack/i.test(fact) ? "food" : /\b(mom|dad|sister|brother|wife|husband|friend|doctor|son|daughter)\b/i.test(fact) ? "people" : "other" });
+    }
+    const al = s.match(/^\s*i'?m\s+(?:allergic|intolerant)\s+to\s+(.{2,60}?)[.!]?\s*$|^\s*i\s+am\s+(?:allergic|intolerant)\s+to\s+(.{2,60}?)[.!]?\s*$/i);
+    if (al) out.memories.push({ fact: cap(`Allergic to ${al[1] ?? al[2]}`), category: "health" });
+    const fav = s.match(/^\s*my\s+fav(?:ou?rite)?\s+(.{2,30}?)\s+is\s+(.{2,60}?)[.!]?\s*$/i);
+    if (fav)
+      out.memories.push({
+        fact: cap(`Their favorite ${fav[1].toLowerCase()} is ${fav[2]}`),
+        category: /food|meal|snack|drink|fruit|breakfast|dish/i.test(fav[1]) ? "food" : "preference",
+      });
   }
   return out;
 }

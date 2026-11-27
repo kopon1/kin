@@ -4,6 +4,7 @@
 import type { Chip } from "./types";
 import type { KinContext } from "./context";
 import type { Extraction } from "./extract";
+import { tokens } from "./extract";
 import { fmtGlucose, band, bandLabel, fromMgdl, unitLabel } from "./units";
 import { fmtDay, fmtTime, partOfDay } from "./time";
 import { doseSlotsFor } from "./stats";
@@ -41,6 +42,12 @@ export function ruleReply(text: string, ctx: KinContext, ex: Extraction, chips: 
   // 2. Simple questions answered from memory
   if (/^(hi|hey|hello|yo|good (morning|afternoon|evening))\b/.test(t))
     return `Good ${partOfDay()}${name ? `, ${name}` : ""}! Tell me a reading, a meal or how you feel, and I'll keep track.`;
+  // Questions about things they've told Kin (works in a brand-new chat too). Explicit questions about
+  // appointments, readings or doses fall through to the handlers below.
+  if (/\?$|^(what|who|when|where|which|how|do|does|did|is|am|are|can)\b/.test(t) && !/(appointment|check-?up|next visit|reading|glucose|sugar|average|dose|meds? today|did i take)/.test(t)) {
+    const hit = recallFromMemory(text, ctx.memories);
+    if (hit) return `You told me ${hit}.`;
+  }
   if (/(average|avg|how.*(been|doing)|time in range|tir|trend)/.test(t) && ctx.stats7.count)
     return `Over the last 7 days: average ${fmtGlucose(ctx.stats7.avg, units)}, ${ctx.stats7.tir}% in range (${ctx.stats7.count} readings), lowest ${fromMgdl(ctx.stats7.min, units)} and highest ${fromMgdl(ctx.stats7.max, units)} ${unitLabel(units)}.`;
   if (/(last|latest|recent).*(reading|glucose|sugar|number)/.test(t)) {
@@ -81,4 +88,44 @@ export function ruleBriefing(ctx: KinContext): string {
   if (ctx.nextAppointment && ctx.nextAppointment.at - Date.now() < 3 * 86400000)
     parts.push(`${ctx.nextAppointment.title} is ${fmtDay(ctx.nextAppointment.at)}. I can prep your questions.`);
   return parts.join(" ");
+}
+
+/** Best memory for a question by shared keywords, rephrased to second person
+ *  ("Has a dog named Biscuit" → "you have a dog named Biscuit"). */
+export function recallFromMemory(question: string, memories: { text: string }[]) {
+  const q = new Set(tokens(question).filter((w) => !/^(what|who|when|where|which|how|do|doe|did|name|tell|know|remember|kin)$/.test(w)));
+  if (!q.size) return null;
+  const best = memories
+    .map((m) => ({ m, s: tokens(m.text).filter((w) => q.has(w)).length }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)[0];
+  return best ? toSecondPerson(best.m.text) : null;
+}
+
+const IRREGULAR: Record<string, string> = { has: "have", is: "are", does: "do", goes: "go", tries: "try", was: "were" };
+const destem = (v: string) => IRREGULAR[v] ?? v.replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "");
+export function toSecondPerson(fact: string) {
+  const t = fact
+    .replace(/\.$/, "")
+    .trim()
+    .replace(/\btheir\b/gi, "your")
+    .replace(/\bthey're\b/gi, "you're")
+    .replace(/\bthey are\b/gi, "you are")
+    .replace(/\bthem\b/gi, "you")
+    .replace(/\bthey\b/gi, "you")
+    .replace(/\b(her|his)\b/gi, "your")
+    .replace(/\b(she|he)\b/gi, "you");
+  const [first, ...rest] = t.split(" ");
+  const w = first.toLowerCase().replace(/:$/, "");
+  const tail = rest.join(" ");
+  if (/^(your|you|you're)$/.test(w)) return t.charAt(0).toLowerCase() + t.slice(1);
+  if (/^(allergic|intolerant|afraid|vegetarian|vegan)$/.test(w)) return `you're ${w} ${tail}`.trim();
+  if (w === "goal") return `your goal is to ${tail}`.replace(/to to /, "to ");
+  if (IRREGULAR[w]) return `you ${IRREGULAR[w]} ${tail}`.trim();
+  if (/^(usually|always|often|never)$/.test(w)) return `you ${w} ${tail.replace(/^(\w+)/, destem)}`.trim();
+  // third-person verb at the start: "Walks…", "Takes…", "Feels…", "Prefers…"
+  if (/^(tends|walks|takes|feels|likes|loves|hates|prefers|works|lives|eats|drinks|sleeps|wakes|runs|plays|bakes|cooks|swims|needs|wants|gets|keeps|checks|avoids|skips)$/.test(w))
+    return `you ${destem(w)} ${tail}`.trim();
+  // a noun phrase ("Sister Ana visits…", "Doctor is Dr. Okafor…") → "your …"
+  return `your ${w} ${tail}`.trim();
 }

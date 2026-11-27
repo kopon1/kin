@@ -149,4 +149,6 @@ export interface Settings {
   deviceModelReady?: boolean;
   briefing?: { date: string; text: string; source: Source };
   lastInference?: { source: Source; ms: number; at: number; kind: string };
+  /** Start of the current chat thread ("New chat"). Older messages stay stored and searchable. */
+  chatSince?: number;
 }

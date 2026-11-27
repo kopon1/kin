@@ -27,7 +27,8 @@ Style: short, kind, plain words. 1 to 4 sentences unless asked for more. No list
 Rules you never break:
 - You are not a doctor. Never diagnose. Never tell them to change, stop, skip or double a medication dose. Dose questions go to their care team.
 - If glucose is under 70 mg/dL or over 300 mg/dL, or they mention vomiting, confusion, chest pain or trouble breathing, tell them to follow their safety plan and contact their care team or emergency services.
-- Use the facts in CONTEXT. Don't invent readings or events. If you don't know, say so.`;
+- Use the facts in CONTEXT. Don't invent readings or events. If you don't know, say so.
+- MEMORIES are things they told you in earlier chats. Use them naturally ("you mentioned…") whenever they're relevant, even in a brand-new chat.`;
 
 function line(l: LogEntry, units: Profile["units"], meds: Med[]) {
   const when = `${fmtDay(l.at)} ${fmtTime(l.at)}`;
@@ -56,6 +57,8 @@ function line(l: LogEntry, units: Profile["units"], meds: Med[]) {
 /** Build the memory context injected into every prompt (on-device is single-turn). */
 export async function buildContext(query: string, opts: { turns?: number; logsDays?: number } = {}): Promise<KinContext> {
   const now = Date.now();
+  const settings = await db.settings.get("app");
+  const since = settings?.chatSince ?? 0;
   const [profile, meds, memAll, logs7, checkins, msgs, appts] = await Promise.all([
     getProfile(),
     db.meds.filter((m) => m.active).toArray(),
@@ -70,10 +73,12 @@ export async function buildContext(query: string, opts: { turns?: number; logsDa
   const logsDays = opts.logsDays ?? 3;
   const recentLogs = logs7.filter((l) => l.at > now - logsDays * DAY).sort((a, b) => b.at - a.at);
   const stats7 = glucoseStatsFrom(logs7, profile?.targetLow, profile?.targetHigh);
-  const turns = msgs.slice(0, opts.turns ?? 6).reverse();
+  // RECENT CHAT is only the current thread; everything older is still searchable below
+  const turns = msgs.filter((m) => m.at >= since).slice(0, opts.turns ?? 6).reverse();
+  const turnSet = new Set(turns);
   const q = new Set(tokens(query));
   const related = msgs
-    .slice(opts.turns ?? 6)
+    .filter((m) => !turnSet.has(m))
     .filter((m) => m.role === "user")
     .map((m) => ({ m, s: tokens(m.text).filter((w) => q.has(w)).length }))
     .filter((x) => x.s >= 2)
@@ -106,7 +111,7 @@ export async function buildContext(query: string, opts: { turns?: number; logsDa
     );
   if (nextAppointment) parts.push(`NEXT APPOINTMENT: ${nextAppointment.title}, ${fmtDay(nextAppointment.at)} ${fmtTime(nextAppointment.at)}.`);
   if (recentLogs.length) parts.push(`LOG (last ${logsDays} days, newest first):\n${recentLogs.slice(0, 40).map((l) => "- " + line(l, units, meds)).join("\n")}`);
-  if (related.length) parts.push(`RELATED THINGS THEY SAID BEFORE:\n${related.map((m) => `- ${fmtDay(m.at)}: "${m.text.slice(0, 160)}"`).join("\n")}`);
+  if (related.length) parts.push(`RELATED THINGS THEY SAID IN EARLIER CHATS:\n${related.map((m) => `- ${fmtDay(m.at)}: "${m.text.slice(0, 160)}"`).join("\n")}`);
   if (turns.length)
     parts.push(`RECENT CHAT:\n${turns.map((m) => `${m.role === "user" ? "User" : "Kin"}: ${m.text.slice(0, 280)}`).join("\n")}`);
 

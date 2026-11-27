@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp } from "lucide-react";
-import { db } from "@/lib/db";
+import { ArrowUp, SquarePen } from "lucide-react";
+import { db, patchSettings } from "@/lib/db";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
 import { aiAvailability } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";
@@ -25,7 +25,11 @@ const SUGGESTIONS = [
 ];
 
 export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPendingUsed?: () => void }) {
-  const messages = useLiveQuery(() => db.messages.orderBy("at").toArray(), [], [] as Message[]);
+  // Only the current thread is shown; "New chat" moves chatSince forward. Memories carry over.
+  const since = useLiveQuery(async () => (await db.settings.get("app"))?.chatSince ?? 0, [], 0);
+  const messages = useLiveQuery(() => db.messages.where("at").aboveOrEqual(since).sortBy("at"), [since], [] as Message[]);
+  const memoryCount = useLiveQuery(() => db.memories.count(), [], 0);
+  const earlier = useLiveQuery(() => db.messages.where("at").below(since).count(), [since], 0);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<null | "extracting" | "thinking" | "streaming">(null);
   const [draft, setDraft] = useState("");
@@ -99,19 +103,33 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
         <div className="-my-2 -ml-1 h-[64px] w-[54px] shrink-0">
           <Kin size={54} mood={busy ? "thinking" : mood} followPointer />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em]">Kin</h1>
           <p className="truncate text-[12.5px] text-ink-soft">{status || "…"}</p>
         </div>
+        <button
+          onClick={async () => {
+            if (busy || messages.length === 0) return;
+            await patchSettings({ chatSince: Date.now() });
+            inputRef.current?.focus();
+          }}
+          disabled={!!busy || messages.length === 0}
+          className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-btn-soft px-3 text-[13.5px] font-semibold disabled:opacity-40"
+          aria-label="Start a new chat (Kin keeps its memories)"
+        >
+          <SquarePen size={15} /> New chat
+        </button>
       </header>
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite" aria-label="Conversation">
         {messages.length === 0 && !busy && (
           <div className="flex flex-col items-center py-6 text-center">
             <Kin size={110} mood="happy" action="wave" />
-            <p className="mt-2 font-display text-[20px] font-semibold">Tell me anything.</p>
-            <p className="mt-1 max-w-[270px] text-[14px] text-ink-soft">
-              A reading, a meal, a dose, how you feel. I&apos;ll log it and remember what matters.
+            <p className="mt-2 font-display text-[20px] font-semibold">{earlier ? "Fresh chat, same Kin." : "Tell me anything."}</p>
+            <p className="mt-1 max-w-[290px] text-[14px] text-ink-soft">
+              {earlier
+                ? `I still remember ${memoryCount} thing${memoryCount === 1 ? "" : "s"} you've told me. Ask me anything, or tell me what's new.`
+                : "A reading, a meal, a dose, how you feel. I'll log it and remember what matters."}
             </p>
           </div>
         )}
