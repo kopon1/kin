@@ -48,3 +48,6 @@ docs/reference-shots/
 
 # Firebase deploy cache
 .firebase/
+
+# promo pack zip (rebuild with scripts/promo-pack.mjs)
+docs/brand/kin-promo-pack.zip

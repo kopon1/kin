@@ -1,5 +1,6 @@
-// Render /promo to an MP4, frame by frame (deterministic, 60 fps).
-// Usage: serve the static build on :4173, then `node scripts/render-promo.mjs [out.mp4]`.
+// Render /promo to a silent MP4, frame by frame (deterministic, 60 fps), and save its sound cues.
+// Usage: serve the static build on :4173, then
+//   node scripts/render-promo.mjs [out.mp4] [wide|square|vertical]
 // Needs Google Chrome and ffmpeg. Uses the DevTools protocol directly (no extra packages).
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -7,7 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const OUT = process.argv[2] ?? "docs/brand/kin-promo.mp4";
-const URL = process.env.PROMO_URL ?? "http://127.0.0.1:4173/promo/?capture=1";
+const FORMAT = process.argv[3] ?? "wide";
+const SIZES = { wide: [1920, 1080], square: [1080, 1080], vertical: [1080, 1920] };
+const [VW, VH] = SIZES[FORMAT];
+const URL = (process.env.PROMO_URL ?? "http://127.0.0.1:4173/promo/") + `?capture=1&format=${FORMAT}`;
 const FPS = 60;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9333;
@@ -16,7 +20,7 @@ const profile = mkdtempSync(join(tmpdir(), "kin-chrome-"));
 
 const chrome = spawn(CHROME, [
   "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-  "--window-size=1920,1080", "--hide-scrollbars", "--force-device-scale-factor=1",
+  `--window-size=${VW},${VH}`, "--hide-scrollbars", "--force-device-scale-factor=1",
   "--disable-gpu-vsync", "--run-all-compositor-stages-before-draw", "about:blank",
 ], { stdio: "ignore" });
 
@@ -43,7 +47,7 @@ const send = (method, params = {}) => new Promise((res, rej) => {
 });
 const evalJS = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result.value;
 
-await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
 await send("Page.enable");
 await send("Page.navigate", { url: URL });
 for (let i = 0; i < 100; i++) {
@@ -52,8 +56,21 @@ for (let i = 0; i < 100; i++) {
 }
 await sleep(600);
 const dur = await evalJS("window.__promo.duration");
+const cues = await evalJS("window.__promo.cues");
+writeFileSync(OUT.replace(/\.mp4$/, ".cues.json"), JSON.stringify({ duration: dur, cues }, null, 1));
 const total = Math.ceil(dur * FPS);
-console.log(`rendering ${total} frames (${dur.toFixed(2)} s)…`);
+// STILLS=2.9,5.6 → only save those moments as PNGs next to OUT (quick layout check)
+if (process.env.STILLS) {
+  for (const t of process.env.STILLS.split(",").map(Number)) {
+    for (let f = 0; f <= Math.round(t * FPS); f++) await evalJS(`window.__promo.seek(${(f / FPS).toFixed(5)})`);
+    const { data } = await send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(OUT.replace(/\.mp4$/, `-${t}.png`), Buffer.from(data, "base64"));
+  }
+  ws.close();
+  chrome.kill();
+  process.exit(0);
+}
+console.log(`[${FORMAT} ${VW}×${VH}] rendering ${total} frames (${dur.toFixed(2)} s)…`);
 for (let f = 0; f <= total; f++) {
   await evalJS(`window.__promo.seek(${(f / FPS).toFixed(5)})`);
   const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
