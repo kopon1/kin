@@ -1,0 +1,438 @@
+"use client";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { BODY_PATH, FACE_PATH, HIGHLIGHT_PATH, EYE, COLORS } from "./shapes";
+
+gsap.registerPlugin(useGSAP);
+
+export type KinMood = "idle" | "happy" | "concerned" | "sleepy" | "thinking" | "celebrate";
+export type KinAction = "wave" | "walk" | "peek" | undefined;
+
+export interface KinProps {
+  mood?: KinMood;
+  action?: KinAction;
+  size?: number;
+  followPointer?: boolean;
+  onTap?: () => void;
+  /** peek: slide back down and repeat */
+  peekRepeat?: boolean;
+  className?: string;
+  title?: string;
+}
+
+const VB = { x: -30, y: -40, w: 260, h: 310 };
+const SHOULDER_L = "36 150";
+const SHOULDER_R = "164 150";
+const HIP_L = "86 206";
+const HIP_R = "114 206";
+const GROUND = "100 252";
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Kin: the flat droplet mascot, and the AI itself.
+ * Layers: root (hop/slide) > [legs] + bob (body/arms/face) + extras (z, dots, confetti).
+ */
+export function Kin({
+  mood = "idle",
+  action,
+  size = 160,
+  followPointer = false,
+  onTap,
+  peekRepeat = false,
+  className,
+  title = "Kin",
+}: KinProps) {
+  const scope = useRef<SVGSVGElement>(null);
+  const q = (sel: string) => scope.current?.querySelector(sel) ?? null;
+
+  // ── Mood + action timelines ──────────────────────────────────────────────
+  useGSAP(
+    () => {
+      const reduced = prefersReducedMotion();
+      const root = q(".k-root");
+      const bob = q(".k-bob");
+      const eyes = q(".k-eyes");
+      const eyeL = q(".k-eye-l");
+      const eyeR = q(".k-eye-r");
+      const open = q(".k-eyes-open");
+      const happy = q(".k-eyes-happy");
+      const closed = q(".k-eyes-closed");
+      const smile = q(".k-mouth-smile");
+      const frown = q(".k-mouth-frown");
+      const grin = q(".k-mouth-grin");
+      const cheeks = q(".k-cheeks");
+      const brows = q(".k-brows");
+      const armL = q(".k-arm-l");
+      const armR = q(".k-arm-r");
+      const legL = q(".k-leg-l");
+      const legR = q(".k-leg-r");
+      const zs = gsap.utils.toArray<SVGElement>(".k-z", scope.current);
+      const dots = gsap.utils.toArray<SVGElement>(".k-dot", scope.current);
+      const confetti = gsap.utils.toArray<SVGElement>(".k-confetti", scope.current);
+
+      // reset to neutral
+      gsap.set([root, bob, eyes, eyeL, eyeR, legL, legR], { clearProps: "transform" });
+      gsap.set(armL, { rotation: 0, svgOrigin: SHOULDER_L });
+      gsap.set(armR, { rotation: 0, svgOrigin: SHOULDER_R });
+      gsap.set([zs, dots, confetti], { opacity: 0 });
+
+      const eyeState = mood === "happy" || mood === "celebrate" ? "happy" : mood === "sleepy" ? "closed" : "open";
+      gsap.set(open, { opacity: eyeState === "open" ? 1 : 0 });
+      gsap.set(happy, { opacity: eyeState === "happy" ? 1 : 0 });
+      gsap.set(closed, { opacity: eyeState === "closed" ? 1 : 0 });
+      gsap.set(smile, { opacity: mood === "idle" || mood === "thinking" ? 1 : 0 });
+      gsap.set(frown, { opacity: mood === "concerned" ? 1 : 0 });
+      gsap.set(grin, { opacity: mood === "happy" || mood === "celebrate" ? 1 : 0 });
+      gsap.set(cheeks, { opacity: mood === "happy" || mood === "celebrate" ? 1 : 0 });
+      gsap.set(brows, { opacity: mood === "concerned" ? 1 : 0 });
+
+      // Idle breathing, everything in one beat
+      const bobDur = mood === "concerned" ? 3.5 : mood === "sleepy" ? 4 : 2.4;
+      if (!reduced && action !== "walk") {
+        gsap
+          .timeline({ repeat: -1, defaults: { ease: "sine.inOut" } })
+          .to(bob, { y: -4, scaleY: 1.012, scaleX: 0.994, svgOrigin: GROUND, duration: bobDur / 2 })
+          .to(bob, { y: 0, scaleY: 0.985, scaleX: 1.01, svgOrigin: GROUND, duration: bobDur / 2 });
+      }
+      // arms follow the beat slightly late (only arms no other animation owns)
+      const freeArms = mood === "celebrate" ? [] : action === "wave" ? [armL] : [armL, armR];
+      if (!reduced && action !== "walk" && freeArms.length) {
+        gsap.to(freeArms, {
+          rotation: (i: number) => (i === 0 ? -4 : 4),
+          svgOrigin: (i: number) => (i === 0 ? SHOULDER_L : SHOULDER_R),
+          duration: bobDur / 2,
+          yoyo: true,
+          repeat: -1,
+          ease: "sine.inOut",
+          delay: 0.15,
+        });
+      }
+
+      // ── Moods
+      if (mood === "concerned") {
+        gsap.set(root, { y: 3 });
+        gsap.set(eyeL, { rotation: -10, svgOrigin: `${EYE.lx} ${EYE.y}` });
+        gsap.set(eyeR, { rotation: 10, svgOrigin: `${EYE.rx} ${EYE.y}` });
+        gsap.set(eyes, { y: 2 });
+      }
+
+      if (mood === "sleepy") {
+        if (!reduced)
+          gsap.to(bob, { rotation: 3, svgOrigin: GROUND, duration: 2.2, yoyo: true, repeat: -1, ease: "sine.inOut" });
+        zs.forEach((z, i) => {
+          gsap.fromTo(
+            z,
+            { opacity: 0, x: 0, y: 0, scale: 0.6, transformOrigin: "50% 50%" },
+            {
+              keyframes: [
+                { opacity: 1, duration: 0.4 },
+                { opacity: 0, duration: 0.6, delay: 1.2 },
+              ],
+              x: 18,
+              y: -46,
+              scale: 1.1,
+              duration: 2.2,
+              ease: "sine.out",
+              repeat: -1,
+              delay: i * 0.75,
+              repeatDelay: 0.05,
+            },
+          );
+        });
+      }
+
+      if (mood === "thinking") {
+        gsap.set(eyes, { x: 2.5, y: -3 });
+        if (!reduced)
+          gsap.to(bob, { rotation: -3, svgOrigin: GROUND, duration: 1.6, yoyo: true, repeat: -1, ease: "sine.inOut" });
+        gsap
+          .timeline({ repeat: -1 })
+          .set(dots, { opacity: 0.25 })
+          .to(dots[0], { opacity: 1, y: -3, duration: 0.15 }, 0)
+          .to(dots[0], { opacity: 0.25, y: 0, duration: 0.15 }, 0.3)
+          .to(dots[1], { opacity: 1, y: -3, duration: 0.15 }, 0.3)
+          .to(dots[1], { opacity: 0.25, y: 0, duration: 0.15 }, 0.6)
+          .to(dots[2], { opacity: 1, y: -3, duration: 0.15 }, 0.6)
+          .to(dots[2], { opacity: 0.25, y: 0, duration: 0.15 }, 0.9)
+          .to({}, { duration: 0.15 });
+      }
+
+      if ((mood === "happy" || mood === "celebrate") && !reduced) {
+        const celebrate = mood === "celebrate";
+        const tl = gsap.timeline({ repeat: -1, repeatDelay: celebrate ? 0.5 : 1.6 });
+        tl.to(root, { scaleY: 0.9, scaleX: 1.06, svgOrigin: GROUND, duration: 0.1, ease: "power3.in" })
+          .to(root, { y: celebrate ? -34 : -18, scaleY: 1.05, scaleX: 0.97, svgOrigin: GROUND, duration: 0.28, ease: "sine.out" })
+          .addLabel("peak")
+          .to(root, { y: 0, scaleY: 1, scaleX: 1, svgOrigin: GROUND, duration: 0.22, ease: "power3.in" })
+          .to(root, { scaleY: 0.94, scaleX: 1.04, svgOrigin: GROUND, duration: 0.07, ease: "power2.out" })
+          .to(root, { scaleY: 1, scaleX: 1, svgOrigin: GROUND, duration: 0.35, ease: "elastic.out(1, 0.4)" });
+        if (celebrate) {
+          tl.to(armL, { rotation: 110, svgOrigin: SHOULDER_L, duration: 0.2, ease: "back.out(2)" }, 0.05)
+            .to(armR, { rotation: -110, svgOrigin: SHOULDER_R, duration: 0.2, ease: "back.out(2)" }, 0.05)
+            .to(armL, { rotation: 20, svgOrigin: SHOULDER_L, duration: 0.3 }, "peak+=0.25")
+            .to(armR, { rotation: -20, svgOrigin: SHOULDER_R, duration: 0.3 }, "peak+=0.25");
+          confetti.forEach((c, i) => {
+            const ang = (i / confetti.length) * Math.PI * 2 - Math.PI / 2;
+            const dist = 120 + (i % 3) * 22;
+            tl.fromTo(
+              c,
+              { x: 0, y: 0, scale: 0.2, opacity: 1, rotation: 0, transformOrigin: "50% 50%" },
+              {
+                x: Math.cos(ang) * dist,
+                y: Math.sin(ang) * dist * 0.75 - 20,
+                scale: 1,
+                rotation: i % 2 ? 90 : -90,
+                duration: 0.6,
+                ease: "expo.out",
+              },
+              "peak-=0.05",
+            ).to(c, { opacity: 0, duration: 0.3 }, "peak+=0.45");
+          });
+        }
+      }
+
+      // ── Actions
+      if (action === "wave") {
+        const w = gsap.timeline({ repeat: -1, repeatDelay: 1.4 });
+        w.to(armR, { rotation: -120, svgOrigin: SHOULDER_R, duration: 0.25, ease: "back.out(1.6)" });
+        for (let i = 0; i < 3; i++) {
+          w.to(armR, { rotation: -95, svgOrigin: SHOULDER_R, duration: 0.18, ease: "sine.inOut" }).to(armR, {
+            rotation: -135,
+            svgOrigin: SHOULDER_R,
+            duration: 0.18,
+            ease: "sine.inOut",
+          });
+        }
+        w.to(armR, { rotation: 0, svgOrigin: SHOULDER_R, duration: 0.35, ease: "power2.inOut" });
+      }
+
+      if (action === "walk" && !reduced) {
+        const step = 0.32;
+        gsap
+          .timeline({ repeat: -1, defaults: { ease: "sine.inOut", duration: step } })
+          .to(legL, { rotation: 22, svgOrigin: HIP_L }, 0)
+          .to(legR, { rotation: -22, svgOrigin: HIP_R }, 0)
+          .to(bob, { y: -5, svgOrigin: GROUND, duration: step / 2, yoyo: true, repeat: 1 }, 0)
+          .to(legL, { rotation: -22, svgOrigin: HIP_L }, step)
+          .to(legR, { rotation: 22, svgOrigin: HIP_R }, step)
+          .to(bob, { y: -5, svgOrigin: GROUND, duration: step / 2, yoyo: true, repeat: 1 }, step);
+        gsap.to(armL, { rotation: -16, svgOrigin: SHOULDER_L, duration: step, yoyo: true, repeat: -1, ease: "sine.inOut" });
+        gsap.fromTo(
+          armR,
+          { rotation: -16 },
+          { rotation: 16, svgOrigin: SHOULDER_R, duration: step, yoyo: true, repeat: -1, ease: "sine.inOut" },
+        );
+        gsap.set(root, { rotation: 4, svgOrigin: GROUND });
+      }
+
+      if (action === "peek") {
+        const p = gsap.timeline({ repeat: peekRepeat ? -1 : 0, repeatDelay: 1.2 });
+        p.fromTo(root, { y: 170 }, { y: 0, duration: reduced ? 0.01 : 0.8, ease: "back.out(1.4)" })
+          .to(eyes, { x: -3, duration: 0.25, ease: "power2.out" }, "+=0.2")
+          .to(eyes, { x: 3, duration: 0.3, ease: "power2.inOut" }, "+=0.5")
+          .to(eyes, { x: 0, duration: 0.25, ease: "power2.out" }, "+=0.5");
+        if (peekRepeat) p.to(root, { y: 170, duration: 0.6, ease: "power3.in" }, "+=2.2");
+      }
+    },
+    { scope, dependencies: [mood, action, peekRepeat], revertOnUpdate: true },
+  );
+
+  // ── Blink: 80ms close, 120ms open, every 3 to 6s, sometimes double ────────
+  useEffect(() => {
+    if (mood === "sleepy") return;
+    let call: gsap.core.Tween | null = null;
+    const blink = () => {
+      const eyes = scope.current?.querySelector(".k-eyes-open");
+      if (!eyes) return;
+      const tl = gsap.timeline();
+      const once = () =>
+        tl
+          .to(eyes, { scaleY: 0.1, svgOrigin: `100 ${EYE.y}`, duration: 0.08, ease: "power2.in" })
+          .to(eyes, { scaleY: 1, svgOrigin: `100 ${EYE.y}`, duration: 0.12, ease: "power2.out" });
+      once();
+      if (Math.random() < 0.25) {
+        tl.to({}, { duration: 0.08 });
+        once();
+      }
+      call = gsap.delayedCall(gsap.utils.random(3, 6), blink);
+    };
+    call = gsap.delayedCall(gsap.utils.random(1, 3), blink);
+    return () => {
+      call?.kill();
+    };
+  }, [mood]);
+
+  // ── Look toward the pointer (max 2px), return after 2s idle ──────────────
+  useEffect(() => {
+    if (!followPointer || mood === "sleepy" || mood === "thinking") return;
+    const look = scope.current?.querySelector(".k-look");
+    let back: gsap.core.Tween | null = null;
+    const onMove = (e: PointerEvent) => {
+      const svg = scope.current;
+      if (!svg || !look) return;
+      const r = svg.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, d / 300);
+      gsap.to(look, { x: (dx / d) * 2.6 * k, y: (dy / d) * 2.2 * k, duration: 0.35, ease: "power2.out", overwrite: true });
+      back?.kill();
+      back = gsap.delayedCall(2, () => gsap.to(look, { x: 0, y: 0, duration: 0.6, ease: "power2.out" }));
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      back?.kill();
+    };
+  }, [followPointer, mood]);
+
+  // ── Tap: squish and elastic spring ───────────────────────────────────────
+  const handleTap = () => {
+    const bob = scope.current?.querySelector(".k-squish");
+    if (bob)
+      gsap
+        .timeline()
+        .to(bob, { scaleY: 0.85, scaleX: 1.12, svgOrigin: GROUND, duration: 0.08, ease: "power2.out" })
+        .to(bob, { scaleY: 1, scaleX: 1, svgOrigin: GROUND, duration: 0.7, ease: "elastic.out(1, 0.4)" });
+    onTap?.();
+  };
+
+  const interactive = !!onTap;
+  return (
+    <svg
+      ref={scope}
+      viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`}
+      width={size}
+      height={(size * VB.h) / VB.w}
+      className={className}
+      role={interactive ? "button" : "img"}
+      aria-label={interactive ? `${title}, tap to say hi` : title}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={interactive ? handleTap : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleTap();
+              }
+            }
+          : undefined
+      }
+      style={{ overflow: "visible", cursor: interactive ? "pointer" : undefined }}
+    >
+      {/* extras: z's, thinking dots, confetti */}
+      <g className="k-extras">
+        {[0, 1, 2].map((i) => (
+          <path
+            key={i}
+            className="k-z"
+            d="M150 40 h14 l-14 16 h14"
+            transform={`translate(${i * 4} ${-i * 4}) scale(${1 - i * 0.12})`}
+            stroke="#9fb8d6"
+            strokeWidth={4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+            opacity={0}
+          />
+        ))}
+        {[0, 1, 2].map((i) => (
+          <circle key={i} className="k-dot" cx={176 + i * 14} cy={66} r={5} fill={COLORS.limb} opacity={0} />
+        ))}
+        <g transform="translate(100 100)">
+          {Array.from({ length: 10 }).map((_, i) => {
+            const fill = ["#FFD27A", "#FF5A1F", "#7EC4FF", "#45C37B", "#F1EAE0"][i % 5];
+            return i % 3 === 0 ? (
+              <path key={i} className="k-confetti" d={STAR_D} transform="scale(0.5)" fill={fill} opacity={0} />
+            ) : i % 3 === 1 ? (
+              <path key={i} className="k-confetti" d={SPARKLE_D} transform="scale(0.45)" fill={fill} opacity={0} />
+            ) : (
+              <circle key={i} className="k-confetti" r={5} fill={fill} opacity={0} />
+            );
+          })}
+        </g>
+      </g>
+      <g className="k-root">
+        <g className="k-squish">
+          {/* legs: behind the body, outside the bob so the feet stay planted */}
+          <g className="k-leg-l">
+            <path d="M86 200 Q83 224 80 242" stroke={COLORS.limb} strokeWidth={10} strokeLinecap="round" fill="none" />
+            <rect x={64} y={238} width={26} height={14} rx={7} fill={COLORS.shoe} />
+          </g>
+          <g className="k-leg-r">
+            <path d="M114 200 Q117 224 120 242" stroke={COLORS.limb} strokeWidth={10} strokeLinecap="round" fill="none" />
+            <rect x={110} y={238} width={26} height={14} rx={7} fill={COLORS.shoe} />
+          </g>
+
+          <g className="k-bob">
+            {/* arms behind the body */}
+            <path
+              className="k-arm-l"
+              d="M40 150 Q14 156 6 188"
+              stroke={COLORS.limb}
+              strokeWidth={10}
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              className="k-arm-r"
+              d="M160 150 Q186 156 194 188"
+              stroke={COLORS.limb}
+              strokeWidth={10}
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path className="k-body" d={BODY_PATH} fill={COLORS.body} />
+            <path className="k-face" d={FACE_PATH} fill={COLORS.face} />
+            <path d={HIGHLIGHT_PATH} fill={COLORS.highlight} />
+
+            <g className="k-look">
+              <g className="k-eyes">
+                <g className="k-brows" stroke={COLORS.eye} strokeWidth={3.6} strokeLinecap="round" opacity={0}>
+                  <path d={`M${EYE.lx - 8} ${EYE.y - 16} L${EYE.lx + 6} ${EYE.y - 20}`} />
+                  <path d={`M${EYE.rx + 8} ${EYE.y - 16} L${EYE.rx - 6} ${EYE.y - 20}`} />
+                </g>
+                <g className="k-eyes-open" fill={COLORS.eye}>
+                  <g className="k-eye-l">
+                    <ellipse cx={EYE.lx} cy={EYE.y} rx={EYE.rxR} ry={EYE.ryR} />
+                    <circle cx={EYE.lx + 2} cy={EYE.y - 3.5} r={1.6} fill="#fff" />
+                  </g>
+                  <g className="k-eye-r">
+                    <ellipse cx={EYE.rx} cy={EYE.y} rx={EYE.rxR} ry={EYE.ryR} />
+                    <circle cx={EYE.rx + 2} cy={EYE.y - 3.5} r={1.6} fill="#fff" />
+                  </g>
+                </g>
+                <g className="k-eyes-happy" stroke={COLORS.eye} strokeWidth={4.6} strokeLinecap="round" fill="none" opacity={0}>
+                  <path d={`M${EYE.lx - 7} ${EYE.y + 3} Q${EYE.lx} ${EYE.y - 7} ${EYE.lx + 7} ${EYE.y + 3}`} />
+                  <path d={`M${EYE.rx - 7} ${EYE.y + 3} Q${EYE.rx} ${EYE.y - 7} ${EYE.rx + 7} ${EYE.y + 3}`} />
+                </g>
+                <g className="k-eyes-closed" stroke={COLORS.eye} strokeWidth={4} strokeLinecap="round" fill="none" opacity={0}>
+                  <path d={`M${EYE.lx - 7} ${EYE.y} Q${EYE.lx} ${EYE.y + 6} ${EYE.lx + 7} ${EYE.y}`} />
+                  <path d={`M${EYE.rx - 7} ${EYE.y} Q${EYE.rx} ${EYE.y + 6} ${EYE.rx + 7} ${EYE.y}`} />
+                </g>
+              </g>
+              <g className="k-cheeks" fill={COLORS.cheek} opacity={0}>
+                <ellipse cx={EYE.lx - 12} cy={EYE.y + 14} rx={6} ry={3.6} />
+                <ellipse cx={EYE.rx + 12} cy={EYE.y + 14} rx={6} ry={3.6} />
+              </g>
+              <path className="k-mouth-smile" d="M94 160 Q100 165 106 160" stroke={COLORS.eye} strokeWidth={3.4} strokeLinecap="round" fill="none" />
+              <path className="k-mouth-frown" d="M94 164 Q100 159 106 164" stroke={COLORS.eye} strokeWidth={3.4} strokeLinecap="round" fill="none" opacity={0} />
+              <path className="k-mouth-grin" d="M91 158 Q100 158 109 158 Q107 170 100 170 Q93 170 91 158 Z" fill={COLORS.eye} opacity={0} />
+            </g>
+          </g>
+        </g>
+      </g>
+
+    </svg>
+  );
+}
+
+// Rounded 5-point star and 4-point sparkle centered on 0,0 (r≈20)
+export const STAR_D =
+  "M0 -20 C2 -20 3 -18 4 -16 L8 -7 L18 -6 C22 -5 23 -1 20 2 L13 9 L15 19 C16 23 12 25 9 23 L0 18 L-9 23 C-12 25 -16 23 -15 19 L-13 9 L-20 2 C-23 -1 -22 -5 -18 -6 L-8 -7 L-4 -16 C-3 -18 -2 -20 0 -20 Z";
+export const SPARKLE_D = "M0 -20 C2 -6 6 -2 20 0 C6 2 2 6 0 20 C-2 6 -6 2 -20 0 C-6 -2 -2 -6 0 -20 Z";
