@@ -1,0 +1,8 @@
+{
+  "enabledPlugins": {
+    "firebase@firebase": true,
+    "context7@claude-plugins-official": true,
+    "vercel@claude-plugins-official": false,
+    "modern-web-guidance@claude-plugins-official": true
+  }
+}
