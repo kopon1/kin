@@ -86,13 +86,15 @@ async function getApp(): Promise<FirebaseApp | null> {
     appPromise = (async () => {
       const { initializeApp, getApps } = await import("firebase/app");
       const app = getApps()[0] ?? initializeApp(env as Record<string, string>);
-      if (RECAPTCHA_KEY) {
+      // Firebase AI Logic requires App Check. A debug token alone is enough for local dev and judging.
+      if (RECAPTCHA_KEY || APPCHECK_DEBUG) {
         try {
           if (APPCHECK_DEBUG)
             (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
               APPCHECK_DEBUG === "true" ? true : APPCHECK_DEBUG;
           const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import("firebase/app-check");
-          initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), isTokenAutoRefreshEnabled: true });
+          // With a debug token set, the SDK swaps in its debug provider, so the site key is never used.
+          initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_KEY || "debug-only"), isTokenAutoRefreshEnabled: true });
         } catch (e) {
           console.warn("[kin] App Check init failed", e);
         }
@@ -102,6 +104,33 @@ async function getApp(): Promise<FirebaseApp | null> {
   return appPromise;
 }
 
+// ── Remote Config: swap cloud models without redeploying ───────────────────
+let modelNames = { everyday: CLOUD_MODEL, deep: CLOUD_DEEP_MODEL, source: "env" as "env" | "remote_config" };
+let rcPromise: Promise<void> | null = null;
+async function loadRemoteConfig(app: FirebaseApp) {
+  if (!rcPromise)
+    rcPromise = (async () => {
+      try {
+        const { getRemoteConfig, fetchAndActivate, getValue } = await import("firebase/remote-config");
+        const rc = getRemoteConfig(app);
+        rc.settings.minimumFetchIntervalMillis = 60 * 60 * 1000;
+        rc.defaultConfig = { cloud_model: CLOUD_MODEL, cloud_deep_model: CLOUD_DEEP_MODEL };
+        // never block a reply on config: use cached/default values after 2.5 s or when offline
+        await Promise.race([fetchAndActivate(rc).catch(() => false), new Promise((r) => setTimeout(r, 2500))]);
+        const m = getValue(rc, "cloud_model");
+        const d = getValue(rc, "cloud_deep_model");
+        modelNames = {
+          everyday: m.asString() || CLOUD_MODEL,
+          deep: d.asString() || CLOUD_DEEP_MODEL,
+          source: m.getSource() === "remote" || d.getSource() === "remote" ? "remote_config" : "env",
+        };
+      } catch (e) {
+        console.warn("[kin] Remote Config unavailable, using built-in model names", e);
+      }
+    })();
+  return rcPromise;
+}
+
 const modelCache = new Map<string, GenerativeModel>();
 
 type Kind = "everyday" | "extract" | "deep";
@@ -109,7 +138,8 @@ type Kind = "everyday" | "extract" | "deep";
 async function getModel(kind: Kind, mode: AIMode, system: string): Promise<GenerativeModel | null> {
   const app = await getApp();
   if (!app) return null;
-  const key = `${kind}|${mode}|${system.length}|${hash(system)}`;
+  await loadRemoteConfig(app);
+  const key = `${kind}|${mode}|${modelNames.everyday}|${modelNames.deep}|${system.length}|${hash(system)}`;
   const hit = modelCache.get(key);
   if (hit) return hit;
   const { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, Schema } = await import("firebase/ai");
@@ -133,7 +163,7 @@ async function getModel(kind: Kind, mode: AIMode, system: string): Promise<Gener
         promptOptions: { responseConstraint: EXTRACTION_JSON_SCHEMA as unknown as object },
       },
       inCloudParams: {
-        model: CLOUD_MODEL,
+        model: modelNames.everyday,
         systemInstruction: system,
         generationConfig: {
           responseMimeType: "application/json",
@@ -147,7 +177,7 @@ async function getModel(kind: Kind, mode: AIMode, system: string): Promise<Gener
       mode: inferenceMode,
       onDeviceParams: { createOptions: { initialPrompts: [{ role: "system", content: system }], ...LANG_OPTS } as never },
       inCloudParams: {
-        model: kind === "deep" ? CLOUD_DEEP_MODEL : CLOUD_MODEL,
+        model: kind === "deep" ? modelNames.deep : modelNames.everyday,
         systemInstruction: system,
         generationConfig: { temperature: kind === "deep" ? 0.3 : 0.7 },
       },
@@ -356,12 +386,15 @@ const stripFences = (s: string) => s.replace(/^```(?:json)?\s*/i, "").replace(/`
 
 export async function aiAvailability() {
   const dev = await deviceStatus();
+  const app = isOnline() ? await getApp() : null;
+  if (app) await loadRemoteConfig(app);
   return {
     firebaseConfigured,
     device: dev,
     online: isOnline(),
-    cloudModel: CLOUD_MODEL,
-    deepModel: CLOUD_DEEP_MODEL,
+    cloudModel: modelNames.everyday,
+    deepModel: modelNames.deep,
+    modelSource: modelNames.source,
     anyAI: dev === "available" || (firebaseConfigured && isOnline()),
   };
 }

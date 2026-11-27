@@ -38,7 +38,7 @@ export default function Debug() {
         <p><b>Firebase configured:</b> {String(avail?.firebaseConfigured)}</p>
         <p><b>On-device (Gemini Nano):</b> {avail?.device ?? "…"}</p>
         <p><b>Online:</b> {String(avail?.online)}</p>
-        <p><b>Cloud models:</b> {avail?.cloudModel} / {avail?.deepModel}</p>
+        <p><b>Cloud models:</b> {avail?.cloudModel} / {avail?.deepModel} <span className="text-ink-soft">({avail?.modelSource === "remote_config" ? "from Remote Config" : "built-in defaults"})</span></p>
         <p><b>AI mode:</b> {settings?.aiMode}</p>
         <p className="flex items-center gap-2">
           <b>Last inference:</b>{" "}

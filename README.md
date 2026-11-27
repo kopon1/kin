@@ -49,7 +49,8 @@ Every AI reply carries a badge from `response.inferenceSource`: **On-device**, *
 - **Deep model:** `InferenceMode.ONLY_IN_CLOUD` for doctor summaries. If that fails, Kin writes a shorter on-device version and labels it.
 - `model.initializeDeviceModel(onProgress)` runs only after a user gesture (onboarding "Turn me on", Settings), with a progress bar.
 - On-device is single-turn, so Kin **rebuilds context for every call** (`lib/context.ts`): profile, meds, today's doses, ranked memories, 7-day glucose stats, last 3 days of logs, latest check-in, keyword-retrieved past messages and the last turns.
-- **App Check:** reCAPTCHA Enterprise, plus a debug token for local dev.
+- **App Check** (required by Firebase AI Logic): reCAPTCHA Enterprise in production. A debug token alone also works, for local dev and judging.
+- **Remote Config:** the cloud model names (`cloud_model`, `cloud_deep_model`) come from Remote Config, with the `.env` values as defaults, so models can be swapped without redeploying. The fetch is capped at 2.5 s and never blocks a reply. `/debug` shows which source is active.
 - With no Firebase config, Kin still uses Chrome's Prompt API directly when Gemini Nano is available, and otherwise the rule engine.
 
 ## Run locally
@@ -89,7 +90,7 @@ npx firebase-tools deploy --only hosting
 
 ## Tech
 
-Next.js 16 (static export) · React 19 · TypeScript · Tailwind CSS v4 · GSAP (mascot + illustrations) · Motion · Dexie (IndexedDB) · Firebase JS SDK (`firebase/ai`, `firebase/app-check`) · Lucide · self-hosted Plus Jakarta Sans + Inter (@fontsource) · service-worker PWA.
+Next.js 16 (static export) · React 19 · TypeScript · Tailwind CSS v4 · GSAP (mascot + illustrations) · Motion · Dexie (IndexedDB) · Firebase JS SDK (`firebase/ai`, `firebase/app-check`, `firebase/remote-config`) · Lucide · self-hosted Plus Jakarta Sans + Inter (@fontsource) · service-worker PWA.
 
 ## Design
 
