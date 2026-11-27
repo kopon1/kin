@@ -42,3 +42,4 @@ next-env.d.ts
 
 # skill dependencies
 .claude/skills/*/scripts/node_modules
+docs/reference-shots/

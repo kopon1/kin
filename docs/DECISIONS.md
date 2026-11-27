@@ -1,0 +1,30 @@
+# Decisions
+
+Format: what was decided, why, and the alternative.
+
+## D1. Next.js 16 instead of Vite
+- **Decided:** keep the existing Next.js 16 App Router scaffold (it was already committed with `AGENTS.md`, custom `next.config.ts` and GSAP skills) and ship it as a **static export** (`output: 'export'` → `out/`) for Firebase Hosting.
+- **Why:** the repo was already set up for Next.js. Replacing it would have thrown away your setup. A static export keeps the brief's requirements: no server, everything on device, Firebase Hosting.
+- **Alternative:** a fresh Vite + React app as section 8 says. It is easy to port later because every screen is a client component.
+- **Consequences:**
+  - Env vars use `NEXT_PUBLIC_` instead of `VITE_` (for example `NEXT_PUBLIC_CLOUD_MODEL`, `NEXT_PUBLIC_FIREBASE_API_KEY`).
+  - `cacheComponents` and `partialPrefetching` are turned off because a static export doesn't need them.
+  - PWA uses a hand-written service worker (`public/sw.js`) plus `app/manifest.ts` instead of `vite-plugin-pwa`.
+
+## D2. Apple emoji and memoji in /public are not used
+- **Decided:** I didn't use `public/apple_emoji/` or `public/apple_memoji/`. The brief forbids Apple emoji, and memoji are Apple artwork. I drew original flat SVG "emoji" placeholders instead (`components/art/FlatEmoji.tsx`), and Maya's avatar is an original flat SVG.
+- **Alternative:** using them anyway. Rejected because it breaks the brief and the licence.
+- I left the folders in place (I didn't delete your files). `firebase.json` ignores them so they are never deployed.
+
+## D3. Mascot colors
+- `kin-reference.png` is missing, so Kin's body color comes from the light blue of `public/icon.png`: outer `#8CC8FF`, face panel `#5AAEFF`. The droplet shape follows the brief.
+- The pixel action-sheet images from the chat were used only for pose ideas (holding a mug, detective magnifier → "thinking").
+
+## D4. Card radius 28px
+- The brief says 28px. Family measures 12px at 1440. I kept 28 for outer cards because it reads friendlier and makes us "same school, not a clone".
+
+## D5. Cloud model names
+- Defaults are `gemini-3.5-flash-lite` (everyday) and `gemini-3.8-flash` (deep), as the brief says. Both can be overridden through env.
+
+## D6. No Playwright MCP
+- Only the Chrome DevTools MCP is configured, so I used it for both the study and the screenshots of our build.
