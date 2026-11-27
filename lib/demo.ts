@@ -1,0 +1,200 @@
+/* Demo patient "Maya": clearly labeled, fictional. Two weeks of realistic data. */
+import { db, resetAll, patchSettings } from "./db";
+import type { Appointment, Checkin, LogEntry, Memory, Message, Nudge } from "./types";
+import { DAY, atTime, dayKey, startOfDay, HOUR, MIN } from "./time";
+
+function rng(seed = 7) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const BREAKFASTS = ["Oatmeal with berries", "Greek yogurt and walnuts", "Two eggs and wholegrain toast", "Avocado toast", "Veggie omelette"];
+const LUNCHES = ["Chicken salad", "Lentil soup and bread", "Turkey wrap", "Rice bowl with salmon", "Quinoa and roasted veg"];
+const DINNERS = ["Grilled fish and greens", "Chicken stir-fry", "Pasta with tomato sauce", "Bean chili", "Tofu curry with rice", "Roast chicken and potatoes"];
+
+export async function seedDemo() {
+  await resetAll();
+  const r = rng(11);
+  const now = Date.now();
+  const today = startOfDay(now);
+
+  await db.profile.put({
+    id: "me",
+    name: "Maya",
+    diabetesType: "type2",
+    units: "mgdl",
+    targetLow: 70,
+    targetHigh: 180,
+    wakeTime: "06:45",
+    bedTime: "22:30",
+    reminderStyle: "short",
+    waterGoalMl: 2000,
+    onboarded: true,
+    isDemo: true,
+    createdAt: now - 15 * DAY,
+  });
+  const metId = await db.meds.add({
+    name: "Metformin",
+    dose: "500 mg",
+    times: ["08:00", "19:00"],
+    withFood: true,
+    active: true,
+    createdAt: now - 15 * DAY,
+  });
+  await patchSettings({ aiMode: "auto", notifications: false });
+
+  const logs: LogEntry[] = [];
+  const nudges: Nudge[] = [];
+  const checkins: Checkin[] = [];
+  const add = (l: Omit<LogEntry, "source">) => {
+    if (l.at <= now) logs.push({ ...l, source: "demo" });
+  };
+
+  for (let d = 14; d >= 0; d--) {
+    const day = today - d * DAY;
+    const skippedBreakfast = d === 6 || d === 11;
+    const lateDinner = d % 5 === 2;
+    const walked = d % 7 !== 3 && d % 7 !== 5 && !(d === 6);
+
+    // Fasting glucose
+    add({ type: "glucose", at: atTime(day, "06:55") + r() * 20 * MIN, value: Math.round(108 + r() * 30 + (lateDinner ? 14 : 0)), context: "fasting" });
+
+    // Morning metformin (missed on day 9 and a late one on day 4)
+    const amTaken = d !== 9;
+    if (amTaken) add({ type: "medication", at: atTime(day, d === 4 ? "09:40" : "08:05") + r() * 15 * MIN, medId: metId, slot: "08:00", status: "taken", text: "Metformin" });
+    nudges.push({ key: `med|${metId}|${dayKey(day)}|08:00`, firedAt: atTime(day, "08:00"), title: "Metformin time 💊", body: "Tap when done.", kind: "med", medId: metId });
+
+    // Breakfast
+    if (skippedBreakfast) {
+      add({ type: "meal", at: atTime(day, "08:10"), text: "Skipped breakfast", mealType: "breakfast" });
+      add({ type: "glucose", at: atTime(day, "11:30"), value: d === 6 ? 66 : 74, context: "before_meal" });
+      add({ type: "symptom", at: atTime(day, "11:35"), text: "shaky, tired" });
+    } else {
+      add({ type: "meal", at: atTime(day, "07:40") + r() * 20 * MIN, text: BREAKFASTS[Math.floor(r() * BREAKFASTS.length)], mealType: "breakfast" });
+    }
+
+    // Lunch + post-meal reading
+    const lunch = LUNCHES[Math.floor(r() * LUNCHES.length)];
+    add({ type: "meal", at: atTime(day, "12:45") + r() * 30 * MIN, text: lunch, mealType: "lunch" });
+    add({ type: "glucose", at: atTime(day, "14:40") + r() * 30 * MIN, value: Math.round(135 + r() * 55 + (/Rice|bread/i.test(lunch) ? 22 : 0)), context: "after_meal" });
+
+    // Water
+    const glasses = 4 + Math.floor(r() * 5);
+    for (let i = 0; i < glasses; i++) add({ type: "water", at: atTime(day, "08:30") + i * 1.6 * HOUR, value: 250 });
+
+    // Dinner + evening metformin (missed on day 3)
+    const dinner = DINNERS[Math.floor(r() * DINNERS.length)];
+    add({ type: "meal", at: atTime(day, lateDinner ? "20:40" : "18:50") + r() * 20 * MIN, text: dinner, mealType: "dinner" });
+    if (d !== 3) add({ type: "medication", at: atTime(day, lateDinner ? "20:50" : "19:05") + r() * 10 * MIN, medId: metId, slot: "19:00", status: "taken", text: "Metformin" });
+    nudges.push({ key: `med|${metId}|${dayKey(day)}|19:00`, firedAt: atTime(day, "19:00"), title: "Metformin time 💊", body: "Tap when done.", kind: "med", medId: metId });
+
+    // Walk after dinner
+    if (walked) add({ type: "activity", at: atTime(day, "19:40") + r() * 20 * MIN, value: 20 + Math.round(r() * 15), text: "walk" });
+    // Post-dinner reading: lower on walking days
+    add({ type: "glucose", at: atTime(day, "21:15"), value: Math.round((walked ? 128 : 172) + r() * 40 + (d === 8 ? 45 : 0)), context: "after_meal" });
+
+    // Sleep
+    add({ type: "sleep", at: atTime(day, "07:00"), value: Math.round((6 + r() * 2.2) * 10) / 10 });
+
+    // Check-ins (most evenings)
+    if (d > 0 && d % 4 !== 1) {
+      const mood = skippedBreakfast ? 2 : walked ? 4 : 3;
+      checkins.push({
+        date: dayKey(day),
+        mood,
+        energy: skippedBreakfast ? 2 : 3 + Math.round(r()),
+        stress: 2 + Math.round(r() * 2),
+        sleepHours: Math.round((6 + r() * 2) * 10) / 10,
+        journal: skippedBreakfast
+          ? "Rushed morning, no breakfast. Felt shaky before lunch."
+          : walked
+            ? "Walk after dinner with Sam. Felt good."
+            : "Long day at work, skipped my walk.",
+        reflection: skippedBreakfast
+          ? "Mornings without breakfast seem to hit you hard. A quick yogurt could help on rushed days."
+          : walked
+            ? "Your after-dinner walks keep showing up on your best evenings. Nice rhythm."
+            : "Busy days happen. Even a 10-minute walk counts tomorrow.",
+        reflectionSource: "local_rules",
+        at: atTime(day, "21:30"),
+      });
+    }
+  }
+  await db.logs.bulkAdd(logs);
+  await db.nudges.bulkAdd(nudges.filter((n) => n.firedAt <= now));
+  await db.checkins.bulkAdd(checkins);
+
+  const mem = (text: string, category: Memory["category"], daysAgo: number, pinned = false): Memory => ({
+    text,
+    category,
+    pinned,
+    uses: Math.floor(daysAgo / 2),
+    createdAt: now - daysAgo * DAY,
+    updatedAt: now - daysAgo * DAY,
+    source: "demo",
+  });
+  await db.memories.bulkAdd([
+    mem("Feels worse when she skips breakfast", "health", 11, true),
+    mem("Prefers short reminders", "preference", 14),
+    mem("Walks after dinner most days, often with her husband Sam", "routine", 13),
+    mem("Rice and white bread push her afternoon numbers up", "food", 8),
+    mem("Works as a school librarian, mornings are rushed", "other", 12),
+    mem("Doctor is Dr. Okafor at Riverside Clinic", "people", 14),
+    mem("Goal: bring A1C under 7% by spring", "goal", 10, true),
+    mem("Takes metformin with food so her stomach stays calm", "medication", 9),
+    mem("Likes oatmeal with berries", "food", 5),
+  ]);
+
+  const appts: Appointment[] = [
+    {
+      title: "Dr. Okafor · quarterly check-up",
+      at: atTime(today + 2 * DAY, "10:30"),
+      kind: "doctor",
+      location: "Riverside Clinic, Room 4",
+      notes: "Bring meter and med list.",
+      prep: ["Ask about the shaky mornings", "Ask if the after-dinner walk is enough exercise", "Check feet"],
+    },
+    { title: "A1C lab test", at: atTime(today + 9 * DAY, "08:15"), kind: "lab", location: "Riverside Lab", notes: "Fasting not required." },
+    { title: "Eye exam", at: atTime(today + 23 * DAY, "15:00"), kind: "eye", location: "Clearview Optometry" },
+    { title: "Blood work (fasting)", at: atTime(today - 12 * DAY, "08:00"), kind: "lab", location: "Riverside Lab" },
+  ];
+  await db.appointments.bulkAdd(appts);
+
+  const msgs: Message[] = [
+    { role: "user", text: "Skipped breakfast again, rushing to school. Feeling shaky now, 66", at: atTime(today - 6 * DAY, "11:32") },
+    {
+      role: "kin",
+      text: "Let's treat this low now: 15 g of fast carbs, then recheck in 15 minutes. I'll remember that skipped breakfasts tend to do this.",
+      at: atTime(today - 6 * DAY, "11:32") + 20_000,
+      source: "local_rules",
+      safety: "low",
+      chips: [
+        { kind: "logged", text: "Glucose 66 mg/dL" },
+        { kind: "logged", text: "Symptom: shaky" },
+        { kind: "remembered", text: "feels worse when she skips breakfast" },
+      ],
+    },
+    { role: "user", text: "Walked 30 min after dinner with Sam", at: atTime(today - 1 * DAY, "20:10") },
+    {
+      role: "kin",
+      text: "Lovely! Your after-dinner numbers are about 40 mg/dL lower on walking days. That walk is really working for you.",
+      at: atTime(today - 1 * DAY, "20:10") + 15_000,
+      source: "on_device",
+      ms: 410,
+      chips: [{ kind: "logged", text: "Walk 30 min" }],
+    },
+  ];
+  await db.messages.bulkAdd(msgs);
+  await db.reminders.bulkAdd([
+    { kind: "med", title: "Metformin", time: "08:00", medId: metId, enabled: true },
+    { kind: "med", title: "Metformin", time: "19:00", medId: metId, enabled: true },
+    { kind: "water", title: "Water break", time: "15:00", enabled: true },
+    { kind: "checkin", title: "Evening check-in", time: "20:00", enabled: true },
+  ]);
+}

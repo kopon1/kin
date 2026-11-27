@@ -15,5 +15,14 @@
 - `components/art/Companions.tsx`: pill, heart, calendar, glass, star, bee, plate, plus the confetti set (star, sparkle, dot, backdrop, flower, petal, trail).
 - `/mascot` has every mood and action, a light/dark toggle, and 1x/0.5x/0.3x speed. Screenshots: `docs/screens/phase2-*.jpeg`.
 
+## Phase 3: Brain ✅
+- `lib/db.ts`: Dexie schema (+ export, import, reset). `lib/types.ts`.
+- `lib/extract.ts`: JSON schema for on-device `responseConstraint`, model-JSON normalizer, regex safety net, merge, and similarity.
+- `lib/memory.ts`: dedupe upsert, applyExtraction → chips, ranking.
+- `lib/context.ts`: per-call context under budget (the demo is about 800 tokens).
+- `lib/ai.ts`: Firebase AI Logic hybrid (PREFER_ON_DEVICE / ONLY_ON_DEVICE / PREFER_IN_CLOUD, deep = ONLY_IN_CLOUD), App Check, `initializeDeviceModel`, `inferenceSource`. Uses the raw Chrome Prompt API when Firebase isn't configured, and `NoAIError` hands off to the rules.
+- `lib/rules.ts`: offline rule engine. `lib/safety.ts`: hardcoded safety rules. `lib/reminders.ts`: quiet hours, skip if already logged, suggestions learned from routines. `lib/demo.ts`: Maya. `lib/assistant.ts`: turn orchestration, briefing, check-in reflection, doctor summary, visit prep, proactive messages.
+- `/debug` verified: Maya seeds 230 logs, regex extraction is correct, context is about 793 tokens, suggestions are learned.
+
 ## Next
-- Phase 3: brain (`lib/db.ts`, memory, context, ai, extraction, rules, reminders, safety, demo seed, `/debug`).
+- Phase 4: app screens at `/app`.

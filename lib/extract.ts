@@ -1,0 +1,326 @@
+import type { GlucoseContext, Med, MemoryCategory, Units } from "./types";
+import { toMgdl, MMOL } from "./units";
+
+/** Structured result of reading one user message. Shared by the AI extractor and the regex safety net. */
+export interface Extraction {
+  glucose: { mgdl: number; context: GlucoseContext }[];
+  meals: { description: string; mealType?: "breakfast" | "lunch" | "dinner" | "snack" }[];
+  medications: { name: string; medId?: number; status: "taken" | "skipped" }[];
+  waterMl: number;
+  activity: { description: string; minutes: number }[];
+  symptoms: string[];
+  sleepHours?: number;
+  mood?: number; // 1-5
+  memories: { fact: string; category: MemoryCategory }[];
+}
+
+export const emptyExtraction = (): Extraction => ({
+  glucose: [],
+  meals: [],
+  medications: [],
+  waterMl: 0,
+  activity: [],
+  symptoms: [],
+  memories: [],
+});
+
+/** JSON schema for on-device responseConstraint (also mirrored with firebase Schema for cloud) */
+export const EXTRACTION_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    glucose: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          value: { type: "number" },
+          unit: { type: "string", enum: ["mg/dL", "mmol/L"] },
+          context: { type: "string", enum: ["fasting", "before_meal", "after_meal", "bedtime", "random"] },
+        },
+        required: ["value", "unit", "context"],
+      },
+    },
+    meals: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          description: { type: "string" },
+          mealType: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"] },
+        },
+        required: ["description", "mealType"],
+      },
+    },
+    medications: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { name: { type: "string" }, status: { type: "string", enum: ["taken", "skipped"] } },
+        required: ["name", "status"],
+      },
+    },
+    water_ml: { type: "number" },
+    activity: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { description: { type: "string" }, minutes: { type: "number" } },
+        required: ["description", "minutes"],
+      },
+    },
+    symptoms: { type: "array", items: { type: "string" } },
+    sleep_hours: { type: "number" },
+    mood: { type: "number" },
+    memories: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          fact: { type: "string" },
+          category: {
+            type: "string",
+            enum: ["routine", "preference", "health", "food", "medication", "goal", "people", "other"],
+          },
+        },
+        required: ["fact", "category"],
+      },
+    },
+  },
+  required: ["glucose", "meals", "medications", "water_ml", "activity", "symptoms", "memories"],
+} as const;
+
+export const EXTRACTION_INSTRUCTIONS = `You turn one message from a person with diabetes into structured health data.
+Rules:
+- Only extract what the message actually says happened. Questions are not events.
+- glucose: numbers that are blood sugar readings. Use mmol/L if the value is under 35 and no unit is given and the user's units are mmol/L.
+- medications: only when they say they took or skipped/forgot a dose.
+- water_ml: a glass = 250, a bottle = 500. 0 if none.
+- memories: durable facts worth remembering for weeks (routines, preferences, how foods affect them, people, goals). Write them in third person, short, e.g. "Walks after dinner most days". Not one-off events.
+- mood: 1 (very low) to 5 (great) only if they describe how they feel.
+- Use empty arrays when nothing applies.`;
+
+/** Normalise the raw JSON returned by a model into an Extraction */
+export function fromModelJSON(raw: unknown, units: Units, meds: Med[]): Extraction {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const out = emptyExtraction();
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  for (const g of arr(r.glucose)) {
+    const v = Number(g?.value);
+    if (!isFinite(v) || v <= 0) continue;
+    const unit: Units = g?.unit === "mmol/L" || (v < 35 && units === "mmol") ? "mmol" : "mgdl";
+    const mg = toMgdl(v, unit);
+    if (mg >= 20 && mg <= 700) out.glucose.push({ mgdl: mg, context: (g?.context as GlucoseContext) ?? "random" });
+  }
+  for (const m of arr(r.meals))
+    if (m?.description) out.meals.push({ description: String(m.description).slice(0, 140), mealType: m.mealType });
+  for (const m of arr(r.medications)) {
+    if (!m?.name) continue;
+    const med = matchMed(String(m.name), meds);
+    out.medications.push({ name: med?.name ?? String(m.name), medId: med?.id, status: m.status === "skipped" ? "skipped" : "taken" });
+  }
+  out.waterMl = Math.max(0, Math.min(4000, Number(r.water_ml) || 0));
+  for (const a of arr(r.activity))
+    if (a?.description) out.activity.push({ description: String(a.description).slice(0, 80), minutes: Math.max(0, Number(a.minutes) || 0) });
+  out.symptoms = arr(r.symptoms).map(String).filter(Boolean).slice(0, 8);
+  const sl = Number(r.sleep_hours);
+  if (isFinite(sl) && sl > 0 && sl < 20) out.sleepHours = sl;
+  const mo = Number(r.mood);
+  if (isFinite(mo) && mo >= 1 && mo <= 5) out.mood = Math.round(mo);
+  for (const m of arr(r.memories))
+    if (m?.fact && String(m.fact).length > 3)
+      out.memories.push({ fact: String(m.fact).slice(0, 160), category: (m.category as MemoryCategory) ?? "other" });
+  return out;
+}
+
+export function matchMed(name: string, meds: Med[]) {
+  const n = name.toLowerCase();
+  return meds.find((m) => {
+    const mn = m.name.toLowerCase();
+    return n.includes(mn) || mn.includes(n) || n.includes(mn.slice(0, 5));
+  });
+}
+
+// ── Regex safety net ───────────────────────────────────────────────────────
+const SYMPTOMS = [
+  "dizzy", "dizziness", "shaky", "shaking", "sweaty", "sweating", "headache", "tired", "fatigue", "exhausted",
+  "thirsty", "blurry vision", "blurred vision", "nausea", "nauseous", "vomiting", "tingling", "numb", "numbness",
+  "confused", "chest pain", "trouble breathing", "short of breath", "cramps", "foot pain", "hungry",
+];
+
+function mealTypeFor(text: string, hour: number): Extraction["meals"][number]["mealType"] {
+  if (/breakfast/i.test(text)) return "breakfast";
+  if (/lunch/i.test(text)) return "lunch";
+  if (/dinner|supper/i.test(text)) return "dinner";
+  if (/snack/i.test(text)) return "snack";
+  return hour < 11 ? "breakfast" : hour < 16 ? "lunch" : hour < 21 ? "dinner" : "snack";
+}
+
+export function regexExtract(text: string, units: Units, meds: Med[], now = Date.now()): Extraction {
+  const out = emptyExtraction();
+  const t = text.trim();
+  const lower = t.toLowerCase();
+  const isQuestion = /\?\s*$/.test(t) || /^(what|when|how|did|do|does|should|can|could|is|are|why|which)\b/i.test(t);
+
+  // glucose: keyword or unit required, to avoid matching times and amounts
+  const gRe =
+    /(?:(?:glucose|sugar|bg|blood sugar|reading|cgm|meter|levels?|number|fasting)\D{0,24}?(\d{2,3}(?:[.,]\d)?)(\s*(?:mg\/?dl|mmol(?:\/l)?))?)|(?:(\d{1,3}(?:[.,]\d)?)\s*(mg\/?dl|mmol(?:\/l)?))/gi;
+  if (!isQuestion || /\b(i'?m|was|is|at|got|reads?)\b/i.test(t)) {
+    for (const m of t.matchAll(gRe)) {
+      const num = parseFloat((m[1] ?? m[3] ?? "").replace(",", "."));
+      const unitStr = (m[2] ?? m[4] ?? "").toLowerCase();
+      if (!isFinite(num)) continue;
+      const unit: Units = unitStr.includes("mmol") ? "mmol" : unitStr.includes("mg") ? "mgdl" : num < 35 ? "mmol" : units;
+      if (unit === "mmol" && num > 40) continue;
+      const mg = unit === "mmol" ? Math.round(num * MMOL) : Math.round(num);
+      if (mg < 20 || mg > 700) continue;
+      const context: GlucoseContext = /fasting|woke|wake|morning before/i.test(lower)
+        ? "fasting"
+        : /after (breakfast|lunch|dinner|eating|a meal|meal|food)|post[- ]?meal|\b\d ?h(ours?)? after/i.test(lower)
+          ? "after_meal"
+          : /before (breakfast|lunch|dinner|eating|meal)/i.test(lower)
+            ? "before_meal"
+            : /bed ?time|before bed/i.test(lower)
+              ? "bedtime"
+              : "random";
+      if (!out.glucose.some((g) => g.mgdl === mg)) out.glucose.push({ mgdl: mg, context });
+    }
+  }
+  if (isQuestion && !out.glucose.length && !/\b(i (took|had|ate|drank|walked|slept|forgot|missed))\b/i.test(t)) return out;
+
+  // medications
+  for (const med of meds.filter((m) => m.active)) {
+    const nm = med.name.toLowerCase().split(" ")[0];
+    const re = new RegExp(`\\b${nm.slice(0, Math.max(4, nm.length - 1))}`, "i");
+    const generic = /\b(my )?(meds|medication|pills?|dose)\b/i.test(lower) && meds.filter((m) => m.active).length === 1;
+    if (re.test(lower) || generic) {
+      if (/(forgot|missed|skipped|didn'?t take|did not take|no )/i.test(lower))
+        out.medications.push({ name: med.name, medId: med.id, status: "skipped" });
+      else if (/(took|taken|had|take|just did|swallowed|done)/i.test(lower))
+        out.medications.push({ name: med.name, medId: med.id, status: "taken" });
+    }
+  }
+
+  // water
+  const w = lower.match(/(\d+(?:\.\d)?|a|one|two|three|four)\s*(glass(?:es)?|cups?|bottles?|ml|l|liters?|litres?)\s*(?:of\s*)?water/);
+  if (w) {
+    const words: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, four: 4 };
+    const n = words[w[1]] ?? parseFloat(w[1]);
+    const u = w[2];
+    out.waterMl = Math.round(
+      u.startsWith("ml") ? n : u.startsWith("l") ? n * 1000 : u.startsWith("bottle") ? n * 500 : n * 250,
+    );
+  } else if (/\b(drank|had|drink) (some )?water\b/.test(lower)) out.waterMl = 250;
+
+  // meals
+  const meal = t.match(
+    /\b(?:i\s+)?(?:had|ate|eating|just ate|for (?:breakfast|lunch|dinner))\s+(?!my\b|a walk|water|some water|\d+ ?(?:glass|ml|cups?))([^.!?,;]{3,80})/i,
+  );
+  if (meal && !/\b(metformin|pill|med|dose)\b/i.test(meal[1])) {
+    out.meals.push({ description: meal[1].trim(), mealType: mealTypeFor(t, new Date(now).getHours()) });
+  } else if (/\b(skipped|no) (breakfast|lunch|dinner)\b/i.test(t)) {
+    const mt = t.match(/(breakfast|lunch|dinner)/i)![1].toLowerCase() as "breakfast";
+    out.meals.push({ description: `Skipped ${mt}`, mealType: mt });
+  }
+
+  // activity
+  const act = lower.match(
+    /\b(walk(?:ed)?|ran|run|jog(?:ged)?|gym|swim(?:ming)?|swam|yoga|bike|biked|cycl(?:ed|ing)|workout|worked out|danced|hike|hiked)\b[^.!?]*?(\d+)\s*(min(?:ute)?s?|h(?:ou)?rs?|hour)/,
+  );
+  if (act) {
+    const mins = /h/.test(act[3]) ? Number(act[2]) * 60 : Number(act[2]);
+    out.activity.push({ description: act[1].replace(/ed$/, "").replace(/^ran$/, "run"), minutes: mins });
+  } else {
+    const a2 = lower.match(/\b(went for a walk|walked|did yoga|went to the gym|went swimming|went for a run)\b/);
+    if (a2) out.activity.push({ description: a2[1], minutes: 20 });
+  }
+
+  // symptoms
+  out.symptoms = SYMPTOMS.filter((s) => lower.includes(s));
+
+  // sleep
+  const sl = lower.match(/slept\s+(?:about|around|like|only|for)?\s*(\d+(?:\.\d)?)\s*(?:h|hours?|hrs?)/);
+  if (sl) out.sleepHours = parseFloat(sl[1]);
+
+  // mood
+  if (/\b(feel(ing)?|i'?m)\s+(great|amazing|fantastic|really good)\b/.test(lower)) out.mood = 5;
+  else if (/\b(feel(ing)?|i'?m)\s+(good|fine|well|okay|ok)\b/.test(lower)) out.mood = 4;
+  else if (/\b(feel(ing)?|i'?m)\s+(meh|so-so|tired|stressed|anxious)\b/.test(lower)) out.mood = 3;
+  else if (/\b(feel(ing)?|i'?m)\s+(awful|terrible|down|sad|bad|low|burn(t|ed) out|exhausted)\b/.test(lower)) out.mood = 2;
+
+  // durable memory facts (first-person habit / preference statements)
+  const facts = t.split(/(?<=[.!?])\s+|\s*(?:,\s*)?\b(?:and|but)\s+(?=i\b)/i);
+  for (const s of facts) {
+    const m = s.match(
+      /^\s*i\s+(usually|always|often|normally|never|tend to|prefer|like|love|hate|don'?t like|can'?t stand|try to|work|live)\s+(.{3,120}?)[.!]?\s*$/i,
+    );
+    if (m) {
+      const verb = m[1].toLowerCase();
+      const rest = m[2].replace(/\bmy\b/gi, "their").replace(/\bme\b/gi, "them").replace(/\bi'?m\b/gi, "they're");
+      const third = (w: string) => (/(s|sh|ch|x|o)$/.test(w) ? w + "es" : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : w + "s");
+      const adverb = /^(usually|always|often|normally|never)$/.test(verb);
+      const body = adverb ? rest.replace(/^(\w+)/, (w) => (w === "have" ? "has" : third(w))) : rest;
+      const v = adverb || /^(tend to|try to)$/.test(verb) ? verb : verb === "don't like" || verb === "dont like" ? "doesn't like" : verb === "can't stand" ? "can't stand" : third(verb);
+      const fact = cap(`${v.replace(/^tend to$/, "tends to").replace(/^try to$/, "tries to")} ${body}`);
+      const category: MemoryCategory = /prefer|like|love|hate|don'?t like|can'?t stand/.test(verb)
+        ? /eat|food|breakfast|lunch|dinner|carb|rice|bread|coffee|tea|sugar/i.test(rest)
+          ? "food"
+          : "preference"
+        : /work|live/.test(verb)
+          ? "other"
+          : "routine";
+      out.memories.push({ fact, category });
+    }
+    const f2 = s.match(/^\s*(?:i\s+)?(?:always\s+)?feel\s+(worse|better|sick|shaky|tired)\s+when\s+(?:i\s+)?(.{3,100}?)[.!]?\s*$/i);
+    if (f2)
+      out.memories.push({
+        fact: cap(`Feels ${f2[1].toLowerCase()} when they ${f2[2].replace(/\bmy\b/gi, "their")}`),
+        category: "health",
+      });
+    const p = s.match(/^\s*my\s+(doctor|endo(?:crinologist)?|nurse|daughter|son|wife|husband|partner|mom|dad|sister|brother)(?:'s name)?\s+is\s+(.{2,60}?)[.!]?\s*$/i);
+    if (p) out.memories.push({ fact: cap(`Their ${p[1].toLowerCase()} is ${p[2]}`), category: "people" });
+  }
+  return out;
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Merge AI + regex extractions; regex fills gaps the model missed. */
+export function mergeExtractions(a: Extraction, b: Extraction): Extraction {
+  const out = { ...a };
+  for (const g of b.glucose) if (!out.glucose.some((x) => Math.abs(x.mgdl - g.mgdl) <= 1)) out.glucose = [...out.glucose, g];
+  for (const m of b.medications)
+    if (!out.medications.some((x) => x.medId === m.medId || x.name.toLowerCase() === m.name.toLowerCase()))
+      out.medications = [...out.medications, m];
+  if (!out.waterMl && b.waterMl) out.waterMl = b.waterMl;
+  if (!out.meals.length) out.meals = b.meals;
+  if (!out.activity.length) out.activity = b.activity;
+  out.symptoms = Array.from(new Set([...out.symptoms.map((s) => s.toLowerCase()), ...b.symptoms]));
+  out.sleepHours ??= b.sleepHours;
+  out.mood ??= b.mood;
+  for (const m of b.memories)
+    if (!out.memories.some((x) => similarity(x.fact, m.fact) > 0.5)) out.memories = [...out.memories, m];
+  return out;
+}
+
+// ── text similarity helpers (also used for memory dedupe + retrieval) ──────
+const STOP = new Set(
+  "a an the and or but if then so to of in on at for with from by is are was were be been it its this that these those i you he she they we my your their our me them us usually always often normally most days when after before about just really very".split(
+    " ",
+  ),
+);
+export function tokens(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !STOP.has(w))
+    .map((w) => w.replace(/(ing|ed|es|s)$/, ""));
+}
+export function similarity(a: string, b: string) {
+  const A = new Set(tokens(a));
+  const B = new Set(tokens(b));
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const w of A) if (B.has(w)) inter++;
+  return inter / Math.min(A.size, B.size);
+}
