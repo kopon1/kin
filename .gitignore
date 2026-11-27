@@ -45,3 +45,6 @@ next-env.d.ts
 docs/reference-shots/
 
 !.env.example
+
+# Firebase deploy cache
+.firebase/
