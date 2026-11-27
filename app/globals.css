@@ -1,26 +1,199 @@
 @import "tailwindcss";
 
+/* Kin design tokens. Family-inspired, tuned in docs/design-study.md */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --bg-soft: #f8f7f4;
+  --line: #eceae6;
+  --ink: #2e2d2c;
+  --ink-soft: #6b6a67;
+  --charcoal: #2b2b2b;
+  --btn: #111111;
+  --btn-soft: #f2f1ee;
+  --sky: #7ec4ff;
+  --blue: #4dacff;
+  --green: #45c37b;
+  --orange: #ff5a1f;
+  --butter: #ffd27a;
+  --cream: #f1eae0;
+
+  /* Accessible text versions of accents (≥4.5:1 on white) */
+  --blue-ink: #1a72c9;
+  --green-ink: #1f8a4c;
+  --orange-ink: #c93d0b;
+  --amber-ink: #9a6400;
+  --purple-ink: #7a4fd6;
+
+  /* Kin mascot */
+  --kin-body: #8cc8ff;
+  --kin-face: #5aaeff;
+
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-charcoal: var(--charcoal);
+  --color-btn: var(--btn);
+  --color-btn-soft: var(--btn-soft);
+  --color-sky: var(--sky);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-orange: var(--orange);
+  --color-butter: var(--butter);
+  --color-cream: var(--cream);
+  --color-blue-ink: var(--blue-ink);
+  --color-green-ink: var(--green-ink);
+  --color-orange-ink: var(--orange-ink);
+  --color-amber-ink: var(--amber-ink);
+  --color-purple-ink: var(--purple-ink);
+  --color-kin: var(--kin-body);
+  --color-kin-face: var(--kin-face);
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 28px;
+  --radius-inner: 18px;
+
+  --ease-expo: cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Type scale */
+@utility text-hero {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  @media (width >= 768px) {
+    font-size: 64px;
+  }
+  @media (width >= 1100px) {
+    font-size: 78px;
+  }
+}
+@utility text-h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  @media (width >= 768px) {
+    font-size: 48px;
+  }
+  @media (width >= 1100px) {
+    font-size: 54px;
+  }
+}
+@utility text-h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+@utility text-body {
+  font-size: 18px;
+  line-height: 1.55;
+  letter-spacing: -0.011em;
+}
+@utility text-small {
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: -0.006em;
+}
+@utility font-display {
+  font-family: var(--font-display);
+}
+
+/* Press state shared by pills (Family: transform .1s) */
+@utility press {
+  transition:
+    transform 0.12s var(--ease-out-expo),
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--blue-ink);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+::selection {
+  background: var(--butter);
+  color: var(--ink);
+}
+
+/* Shimmer label ("Pending…", "Thinking…") */
+@keyframes kin-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+.shimmer {
+  background: linear-gradient(90deg, currentColor 40%, rgba(255, 255, 255, 0.9) 50%, currentColor 60%) 0 0 / 200%
+    100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: kin-shimmer 1.2s linear infinite;
+}
+
+@keyframes kin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    -webkit-text-fill-color: currentColor;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
 }
