@@ -59,16 +59,22 @@ export type DeviceStatus = Availability | "unsupported";
 export async function deviceStatus(): Promise<DeviceStatus> {
   const lm = LM();
   if (!lm) return "unsupported";
+  // Some Chrome builds reject or don't support the language options, so ask again without them.
+  let withOpts: Availability | null = null;
   try {
-    return await lm.availability(LANG_OPTS);
+    withOpts = await lm.availability(LANG_OPTS);
+    if (withOpts !== "unavailable") return withOpts;
+  } catch {}
+  try {
+    return await lm.availability();
   } catch {
-    try {
-      return await lm.availability();
-    } catch {
-      return "unsupported";
-    }
+    return withOpts ?? "unsupported";
   }
 }
+
+/** Plain-language reason shown when Chrome says the on-device model can't run. */
+export const DEVICE_UNAVAILABLE_HINT =
+  "Chrome can't run Gemini Nano here. It needs about 22 GB of free disk space, 16 GB of RAM or a 4 GB GPU, and the Prompt API flag. Kin will use the cloud or its offline rules instead.";
 
 export const isOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine);
 
