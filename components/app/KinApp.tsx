@@ -36,8 +36,18 @@ export function KinApp() {
   const online = useOnline();
 
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get("tab") as Tab | null;
     if (p && ["home", "calendar", "chat", "meds", "you"].includes(p)) setTab(p);
+    if (q.get("demo") === "1") {
+      db.profile.get("me").then(async (pr) => {
+        if (!pr || (!pr.isDemo && confirm("Load the demo patient Maya? This replaces the data Kin has on this device."))) {
+          const { seedDemo } = await import("@/lib/demo");
+          await seedDemo();
+        }
+        window.history.replaceState(null, "", "/app/");
+      });
+    }
   }, []);
 
   // reminder engine tick

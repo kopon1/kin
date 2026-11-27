@@ -30,5 +30,11 @@
 - Verified in Chrome at 393 and 1440: the low-glucose chat flow, summary fallback, and visits to every screen. Console is clean apart from Chrome's Prompt API "service not running" warning, which is expected without Nano.
 - Screenshots: `docs/screens/phase4-*.jpeg`.
 
+## Phase 5: Landing ✅
+- `/`: Nav, Hero (word reveal, two floating clusters with pointer and scroll parallax, compact cluster on mobile), Bento (6 looping mini demos), Phones (3 auto-playing mockups in `public/devices/iphone-frame.svg` with tap circles), soft-grey feature list, 3 alternating feature rows, architecture diagram, "Meet Kin" footer scene (bee on a looping MotionPath trail), and the footer.
+- Motion follows design-study.md: expo-out 1s reveals, 90ms word stagger, loops pause offscreen.
+- Compared against family.co at 1440 and 393. Fixed cluster bleed, heading widths, row headline size and mobile body size. Screenshots: `docs/screens/phase5-*.jpeg`.
+- `/app/?demo=1` loads Maya (asks first if real data exists).
+
 ## Next
-- Phase 5: landing page `/`.
+- Phase 6: ship (build, offline, console, reduced motion, README, LICENSE, .env.example, firebase.json, HANDOFF).
