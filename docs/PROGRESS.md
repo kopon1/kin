@@ -43,5 +43,13 @@
 - Fixed a demo-seed race (the profile is now written last, so reminders and the briefing don't see empty data).
 - Added README.md, LICENSE (MIT), .env.example, firebase.json, .firebaserc (placeholder id), docs/HANDOFF.md. **Not deployed.**
 
-## Next
-- Phase 7: polish (accessibility contrast/labels, timing, empty states).
+## Phase 7: Polish (partial) ✅
+- Lighthouse: landing scores Accessibility 96 → contrast fixes applied (accent ink tokens darkened, bento body text, Saving pill, tab labels). Best Practices 100, SEO 100. Added robots.txt and llms.txt.
+- Privacy: "On-device only" mode now blocks the cloud deep summary.
+- Blockers retried: Playwright MCP is still not installed (DevTools MCP covered it). Lottie isn't needed.
+
+## If continuing
+- Re-run Lighthouse on `/app` after the contrast token change and check that no regressions remain.
+- Test with a real Firebase project and Gemini Nano (TODO-FOR-ME #1 to #3).
+- Optional: swap the flat emoji placeholders for Fluent Emoji 3D once added to `public/emoji/`.
+- Optional: record a screen capture of the landing animations and compare frame timing with family.co (reanimate skill).

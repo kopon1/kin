@@ -28,3 +28,22 @@ Format: what was decided, why, and the alternative.
 
 ## D6. No Playwright MCP
 - Only the Chrome DevTools MCP is configured, so I used it for both the study and the screenshots of our build.
+
+## D7. Direct Prompt API path
+- **Decided:** when Firebase isn't configured, `lib/ai.ts` still uses Chrome's `LanguageModel` (Gemini Nano) directly, so on-device AI works without any keys. With Firebase configured, all routing goes through Firebase AI Logic's hybrid `getGenerativeModel`.
+- **Why:** it lets the app demo its on-device side before the Firebase project exists, and keeps working if the SDK path throws.
+
+## D8. "On-device only" mode never uses the cloud
+- With AI mode set to On-device, the doctor summary skips the cloud deep model and writes the labeled short on-device version, or the rule-based version.
+
+## D9. Safety replies are never generated
+- When a safety alert fires (low, very high, red-flag symptoms), Kin's chat reply is fixed text plus the hardcoded card. The model isn't called for that turn, so it can't contradict the safety steps.
+
+## D10. Reminders
+- Medication reminders inside quiet hours are deferred, not dropped: the dose stays "due" in the app for 3 hours. Water and check-in nudges are skipped during quiet hours.
+
+## D11. Accent text colors
+- I darkened the accent "ink" tokens (blue, green, orange, amber, purple) beyond the brief's illustration colors so labels on tinted chips pass WCAG AA 4.5:1. The bright brief colors are still used for illustrations and fills.
+
+## D12. GitHub link default
+- `NEXT_PUBLIC_GITHUB_URL` defaults to `https://github.com/kopon1/kin` (a guess from the local git user). Set the real URL in env.

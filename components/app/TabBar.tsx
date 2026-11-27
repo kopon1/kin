@@ -45,7 +45,7 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
             aria-current={active === it.id ? "page" : undefined}
             className={cn(
               "press flex flex-col items-center gap-1 rounded-2xl py-1.5",
-              active === it.id ? "text-ink" : "text-ink-soft/80",
+              active === it.id ? "text-ink" : "text-ink-soft",
             )}
           >
             {it.icon}

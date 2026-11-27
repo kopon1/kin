@@ -11,7 +11,7 @@ function Card({ title, body, children, className = "" }: { title: string; body: 
       <div className="relative flex flex-1 items-center justify-center px-6 pt-6">{children}</div>
       <div className="px-6 pt-4 pb-6">
         <h3 className="text-[18px] font-semibold text-ink">{title}</h3>
-        <p className="mt-1 text-[15px] leading-[22px] text-[rgba(71,70,69,.75)]">{body}</p>
+        <p className="mt-1 text-[15px] leading-[22px] text-ink-soft">{body}</p>
       </div>
     </article>
   );
@@ -76,11 +76,11 @@ function PrivateDemo() {
   return (
     <div ref={ref} className="relative flex h-[160px] items-center justify-center">
       <span className="pv-halo absolute h-[72px] w-[250px] rounded-full ring-[6px] ring-[#bfe9cf]" style={{ opacity: 0.9 }} aria-hidden />
-      <div className="relative flex h-[58px] w-[232px] items-center gap-3 overflow-hidden rounded-full bg-green px-4 text-white ring-[4px] ring-[#e1f5e9]">
+      <div className="relative flex h-[58px] w-[232px] items-center gap-3 overflow-hidden rounded-full bg-[#1f8a4c] px-4 text-white ring-[4px] ring-[#e1f5e9]">
         <svg viewBox="0 0 20 20" width={26} height={26} aria-hidden>
           <circle cx={10} cy={10} r={8} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth={2.6} />
           <circle className="pv-ring" cx={10} cy={10} r={8} fill="none" stroke="#fff" strokeWidth={2.6} strokeDasharray="50.3" strokeLinecap="round" />
-          <g className="pv-check"><circle cx={10} cy={10} r={9} fill="#fff" /><path d="M6 10.2 L8.8 13 L14 7.6" stroke="#45C37B" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
+          <g className="pv-check"><circle cx={10} cy={10} r={9} fill="#fff" /><path d="M6 10.2 L8.8 13 L14 7.6" stroke="#1f8a4c" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
         </svg>
         <span className="relative h-[26px] flex-1 font-display text-[19px] font-semibold">
           <span className="pv-a absolute inset-0 whitespace-nowrap">Saving on device</span>
@@ -104,7 +104,7 @@ function RemindsDemo() {
     rows.forEach((r, i) => {
       tl.to(r.querySelector(".rd-dot"), { backgroundColor: "#4DACFF", borderColor: "#4DACFF", duration: 0.4 }, i === 0 ? 0.3 : "+=0.75")
         .to(r.querySelector(".rd-tick"), { scale: 1, duration: 0.35, ease: "back.out(3)" }, "<0.05")
-        .to(r.querySelector(".rd-label"), { color: "#1a72c9", duration: 0.3 }, "<")
+        .to(r.querySelector(".rd-label"), { color: "#1563b0", duration: 0.3 }, "<")
         .to(r.querySelector(".rd-time"), { opacity: 1, duration: 0.3 }, "<");
       const line = r.querySelector(".rd-line");
       if (line) tl.to(line, { scaleY: 1, duration: 0.5, ease: "power2.inOut" }, ">-0.05");

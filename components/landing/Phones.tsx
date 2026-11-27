@@ -108,7 +108,7 @@ function MedsScreen() {
     tl.to(root.querySelector(".md-btn"), { opacity: 0, duration: 0.2 })
       .to(root.querySelector(".md-done"), { opacity: 1, duration: 0.3 }, "<")
       .to(root.querySelectorAll(".md-step3 .dot"), { backgroundColor: "#4DACFF", borderColor: "#4DACFF", duration: 0.35 })
-      .to(root.querySelectorAll(".md-step3 .t"), { color: "#1a72c9", duration: 0.3 }, "<")
+      .to(root.querySelectorAll(".md-step3 .t"), { color: "#1563b0", duration: 0.3 }, "<")
       .to(root.querySelector(".md-time3"), { opacity: 1, duration: 0.3 }, "<")
       .set(root.querySelector(".md-streak"), { textContent: "7" }, "+=0.3")
       .fromTo(root.querySelector(".md-streak"), { scale: 1.5 }, { scale: 1, duration: 0.6, ease: "elastic.out(1,0.4)" }, "<")

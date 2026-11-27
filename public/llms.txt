@@ -1,0 +1,7 @@
+# Kin
+
+> Kin is a personal AI assistant with persistent memory for people living with diabetes. It runs in the browser, stores data on-device (IndexedDB), and uses Firebase AI Logic hybrid inference: Gemini Nano on-device with Gemini cloud fallback. Kin is not medical advice.
+
+- [App](/app/): the assistant (try the demo patient "Maya")
+- [Mascot](/mascot/): Kin's moods and animations
+- [Styleguide](/styleguide/): design tokens and components

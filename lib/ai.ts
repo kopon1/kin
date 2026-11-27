@@ -246,6 +246,8 @@ export async function generateText(opts: {
   const { system, prompt, kind = "everyday", onChunk } = opts;
   const settings = await getSettings();
   const mode = settings.aiMode;
+  // "On-device only" means nothing goes to the cloud, including deep summaries
+  if (kind === "deep" && mode === "device") throw new NoAIError("Cloud disabled in On-device mode");
   const t0 = performance.now();
   const dev = await deviceStatus();
   const online = isOnline();
