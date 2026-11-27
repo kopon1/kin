@@ -1,5 +1,9 @@
+# Install scripts pnpm may run. None are needed for Kin:
+# - @firebase/util: writes auto-init config for Firebase App Hosting (we use static Hosting with explicit config)
+# - protobufjs: a version-check script
+# - sharp / unrs-resolver: native binaries for image optimisation and lint resolution, unused in the static export
 allowBuilds:
-  '@firebase/util': set this to true or false
-  protobufjs: set this to true or false
+  '@firebase/util': false
+  protobufjs: false
   sharp: false
   unrs-resolver: false

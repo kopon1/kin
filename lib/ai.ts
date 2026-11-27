@@ -1,6 +1,6 @@
 /* Hybrid AI layer: Firebase AI Logic (on-device Gemini Nano + cloud Gemini),
- * a direct Chrome Prompt API path when Firebase isn't configured, and a typed error
- * so callers can fall back to the local rule engine.
+ * and a typed error so callers fall back to the local rule engine. Chrome's Prompt API is only
+ * read directly to check whether Gemini Nano is available; all generation goes through the SDK.
  */
 import type { FirebaseApp } from "firebase/app";
 import type { GenerativeModel } from "firebase/ai";
@@ -244,18 +244,8 @@ export async function initializeDeviceModel(onProgress?: (p: number) => void): P
   const status = await deviceStatus();
   if (status === "unsupported" || status === "unavailable") return status;
   const model = await getModel("everyday", "auto", "You are Kin.");
-  if (model) {
-    await model.initializeDeviceModel(onProgress);
-  } else {
-    const lm = LM()!;
-    const s = await lm.create({
-      ...LANG_OPTS,
-      monitor(m) {
-        m.addEventListener("downloadprogress", (e) => onProgress?.((e as unknown as { loaded: number }).loaded));
-      },
-    });
-    s.destroy();
-  }
+  // The download goes through the Firebase AI Logic SDK, like every other AI call
+  if (model) await model.initializeDeviceModel(onProgress);
   const after = await deviceStatus();
   await patchSettings({ deviceModelReady: after === "available" });
   return after;
@@ -274,7 +264,7 @@ async function recordInference(source: Source, ms: number, kind: string) {
   } catch {}
 }
 
-/** Stream text. Falls through: Firebase hybrid → raw Prompt API → NoAIError (callers use rules). */
+/** Stream text through Firebase AI Logic (hybrid). Throws NoAIError when no model can run (callers use rules). */
 export async function generateText(opts: {
   system: string;
   prompt: string;
@@ -291,35 +281,46 @@ export async function generateText(opts: {
   const dev = await deviceStatus();
   const online = isOnline();
 
-  const canFirebase = firebaseConfigured && (online || (kind === "everyday" && mode !== "cloud" && dev === "available"));
-  if (canFirebase && !(kind === "deep" && !online)) {
-    try {
-      const model = await getModel(kind, mode, system);
-      if (model) {
-        const res = await model.generateContentStream(prompt);
-        let full = "";
-        for await (const chunk of res.stream) {
-          full += chunk.text();
-          onChunk?.(full);
-        }
-        const final = await res.response;
-        const source: Source = final.inferenceSource === "on_device" ? "on_device" : "in_cloud";
-        const ms = Math.round(performance.now() - t0);
-        await recordInference(source, ms, kind);
-        return { text: full.trim() || final.text().trim(), source, ms };
+  // Every AI call goes through the Firebase AI Logic hybrid SDK.
+  // Offline, force ONLY_ON_DEVICE so the SDK never tries the network.
+  const stream = async (m: AIMode) => {
+    const model = await getModel(kind, m, system);
+    if (!model) return null;
+    const res = await model.generateContentStream(prompt);
+    let full = "";
+    for await (const chunk of res.stream) {
+      full += chunk.text();
+      onChunk?.(full);
+    }
+    const final = await res.response;
+    const source: Source = final.inferenceSource === "on_device" ? "on_device" : "in_cloud";
+    const ms = Math.round(performance.now() - t0);
+    await recordInference(source, ms, kind);
+    return { text: full.trim() || final.text().trim(), source, ms };
+  };
+
+  if (firebaseConfigured) {
+    const deviceOk = dev === "available" && kind !== "deep";
+    const first: AIMode | null = online ? mode : deviceOk ? "device" : null;
+    if (first) {
+      try {
+        const r = await stream(first);
+        if (r) return r;
+      } catch (e) {
+        console.warn("[kin] Firebase AI Logic call failed", e);
       }
-    } catch (e) {
-      console.warn("[kin] firebase generate failed, trying device", e);
+      // Cloud failed or timed out: retry on-device through the same SDK
+      if (first !== "device" && deviceOk) {
+        try {
+          const r = await stream("device");
+          if (r) return r;
+        } catch (e) {
+          console.warn("[kin] on-device retry failed", e);
+        }
+      }
     }
   }
 
-  // Raw Prompt API: no Firebase config, offline, or the cloud call failed
-  if (dev === "available" && kind !== "deep") {
-    const r = await rawDevice(system, prompt, onChunk);
-    const ms = Math.round(performance.now() - t0);
-    await recordInference("on_device", ms, kind);
-    return { ...r, ms };
-  }
   throw new NoAIError(
     !firebaseConfigured
       ? "Firebase isn't configured and on-device AI isn't available"
@@ -329,22 +330,6 @@ export async function generateText(opts: {
   );
 }
 
-async function rawDevice(system: string, prompt: string, onChunk?: (s: string) => void) {
-  const lm = LM()!;
-  const session = await lm.create({ ...LANG_OPTS, initialPrompts: [{ role: "system", content: system }] });
-  try {
-    let full = "";
-    const stream = session.promptStreaming(prompt);
-    for await (const piece of stream as AsyncIterable<string>) {
-      // Chrome now streams deltas; older builds streamed the full text so far
-      full = piece.startsWith(full) ? piece : full + piece;
-      onChunk?.(full);
-    }
-    return { text: full.trim(), source: "on_device" as Source };
-  } finally {
-    session.destroy();
-  }
-}
 
 /** Structured JSON extraction (hybrid). Returns null when no AI is available. */
 export async function generateJSON(system: string, prompt: string, timeoutMs = 9000): Promise<{ data: unknown; source: Source } | null> {
@@ -354,7 +339,7 @@ export async function generateJSON(system: string, prompt: string, timeoutMs = 9
   const run = async (): Promise<{ data: unknown; source: Source } | null> => {
     if (firebaseConfigured && (online || dev === "available")) {
       try {
-        const model = await getModel("extract", settings.aiMode, system);
+        const model = await getModel("extract", online ? settings.aiMode : "device", system);
         if (model) {
           const res = await model.generateContent(prompt);
           const txt = res.response.text();
@@ -365,16 +350,6 @@ export async function generateJSON(system: string, prompt: string, timeoutMs = 9
         }
       } catch (e) {
         console.warn("[kin] firebase extract failed", e);
-      }
-    }
-    if (dev === "available") {
-      const lm = LM()!;
-      const session = await lm.create({ ...LANG_OPTS, initialPrompts: [{ role: "system", content: system }] });
-      try {
-        const txt = await session.prompt(prompt, { responseConstraint: EXTRACTION_JSON_SCHEMA as unknown as object });
-        return { data: JSON.parse(stripFences(txt)), source: "on_device" };
-      } finally {
-        session.destroy();
       }
     }
     return null;

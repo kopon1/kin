@@ -51,7 +51,17 @@ Every AI reply carries a badge from `response.inferenceSource`: **On-device**, *
 - On-device is single-turn, so Kin **rebuilds context for every call** (`lib/context.ts`): profile, meds, today's doses, ranked memories, 7-day glucose stats, last 3 days of logs, latest check-in, keyword-retrieved past messages and the last turns.
 - **App Check** (required by Firebase AI Logic): reCAPTCHA Enterprise in production. A debug token alone also works, for local dev and judging.
 - **Remote Config:** the cloud model names (`cloud_model`, `cloud_deep_model`) come from Remote Config, with the `.env` values as defaults, so models can be swapped without redeploying. The fetch is capped at 2.5 s and never blocks a reply. `/debug` shows which source is active.
-- With no Firebase config, Kin still uses Chrome's Prompt API directly when Gemini Nano is available, and otherwise the rule engine.
+- **Offline:** Kin switches to `InferenceMode.ONLY_ON_DEVICE`, so the SDK never touches the network. If no model can run at all, the offline rule engine still logs, reminds and shows safety steps.
+
+## Built with Claude Code + Firebase Agent Skills
+
+Kin was built with **Claude Code** and the official **Firebase plugin** (Firebase Agent Skills + the Firebase MCP server), enabled for this repo in `.claude/settings.json`:
+
+- **`firebase-ai-logic-basics` skill**: provisioned AI Logic on the project (`firebase init ailogic` via the MCP `firebase_init` tool). It also pointed us to current Gemini model names, App Check as a requirement, and loading model names from Remote Config.
+- **Firebase MCP server**: created the project and web app, fetched the SDK config, and set the active project.
+- **Firebase CLI**: Hosting deploys (`firebase deploy --only hosting`).
+
+Every AI call in the app goes through the Firebase AI Logic hybrid SDK (`firebase/ai`): see `lib/ai.ts` (`getAI`, `getGenerativeModel` with `InferenceMode`, `generateContentStream`, `initializeDeviceModel`, `response.inferenceSource`).
 
 ## Run locally
 
