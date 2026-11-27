@@ -14,7 +14,10 @@ export const metadata: Metadata = {
     "Kin is a personal AI assistant for diabetes. It remembers your meds, meals and routines, reminds you at the right moments, and works offline.",
   applicationName: "Kin",
   icons: {
-    icon: [{ url: "/icons/favicon-32.png", sizes: "32x32" }],
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   appleWebApp: { capable: true, title: "Kin", statusBarStyle: "default" },
