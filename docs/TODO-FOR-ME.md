@@ -24,7 +24,7 @@ In priority order.
 | Uses Firebase AI Logic hybrid at runtime (imported and called) | ✅ `lib/ai.ts` |
 | App Check enabled (debug token accepted) | ✅ reCAPTCHA Enterprise plus a localhost debug token, enforced |
 | Other Firebase products encouraged | ✅ Remote Config (model names, published) and Hosting |
-| Public GitHub/GitLab repo with all code and instructions | ✅ https://github.com/kopon1/kin-health |
+| Public GitHub/GitLab repo with all code and instructions | ✅ https://github.com/kopon1/kin |
 | Open source license visible in the repo's About section | ✅ MIT (Apache is "preferred" but not required) |
 | Demo video ≤ 3 min, public on YouTube, English | ⏳ **You:** see `docs/VIDEO-SCRIPT.md` |
 | Text description: Firebase AI Logic usage, features, value proposition | ✅ draft in `docs/DEVPOST.md` |

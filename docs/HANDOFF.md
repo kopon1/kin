@@ -17,7 +17,7 @@ Everything in the brief was built autonomously: phases 0 to 6, plus part of the 
 - **App Check:** reCAPTCHA Enterprise score key `6Lc_JjUu…` registered for `localhost`, `kin-health-companion.web.app` and `kin-health-companion.firebaseapp.com`. Enforcement is **ON** for AI Logic: calls without a token get 401. A localhost debug token is in `.env.development.local` (dev builds only, never bundled into production).
 - **Remote Config:** `cloud_model = gemini-3.5-flash-lite`, `cloud_deep_model = gemini-3.8-flash`. Change these in the console to switch models without redeploying.
 - **Hosting:** https://kin-health-companion.web.app
-- **Public repo:** https://github.com/kopon1/kin-health. It's a clean copy of this repo's history without the Apple emoji/memoji, `iphone-frame.png` or the third-party `.claude/skills`. `kopon1/kin` stays private and untouched.
+- **Repo:** https://github.com/kopon1/kin (private). Its history contains the Apple emoji/memoji, so remove them from the history before making it public.
 - **Offline:** the first visit precaches all 127 files of the build (`scripts/precache.mjs`). Verified on the live site with the network off: every page loads, and chat logs and replies with the offline rules (or Gemini Nano when available).
 
 ## What only you can do
@@ -31,7 +31,6 @@ Everything in the brief was built autonomously: phases 0 to 6, plus part of the 
 ## Publishing updates
 
 - Deploy: `pnpm build && npx firebase-tools deploy --only hosting`
-- Public repo: it has a separate history, so copy changes over by cherry-picking: `cd <clone of kin-health> && git fetch /Users/jeydyee/Developer/kin main && git cherry-pick <commits>`. Don't push this repo's `main` there, because it still contains the Apple assets.
 
 ## Run locally
 
