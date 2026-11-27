@@ -29,7 +29,11 @@ const LOADING = "loading" as const;
 
 export function KinApp() {
   const profile = useLiveQuery(() => db.profile.get("me"), [], LOADING);
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window === "undefined") return "home";
+    const p = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    return p && ["home", "calendar", "chat", "meds", "you"].includes(p) ? p : "home";
+  });
   const [stack, setStack] = useState<Overlay[]>([]);
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
   const [banner, setBanner] = useState<Nudge | null>(null);
@@ -37,8 +41,6 @@ export function KinApp() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const p = q.get("tab") as Tab | null;
-    if (p && ["home", "calendar", "chat", "meds", "you"].includes(p)) setTab(p);
     if (q.get("demo") === "1") {
       db.profile.get("me").then(async (pr) => {
         if (!pr || (!pr.isDemo && confirm("Load the demo patient Maya? This replaces the data Kin has on this device."))) {

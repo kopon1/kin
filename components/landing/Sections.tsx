@@ -191,17 +191,18 @@ export function FeatureRows() {
 }
 
 /* ── How it's built ─────────────────────────────────────────────────── */
-export function Architecture() {
-  const Box = ({ icon, title, sub, tone }: { icon: React.ReactNode; title: string; sub: string; tone: string }) => (
-    <div data-reveal className="flex items-start gap-3 rounded-[22px] bg-white p-4 ring-1 ring-line">
-      <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white " + tone}>{icon}</span>
-      <div>
-        <p className="text-[16px] font-semibold">{title}</p>
-        <p className="text-[14px] leading-snug text-ink-soft">{sub}</p>
-      </div>
+const Box = ({ icon, title, sub, tone }: { icon: React.ReactNode; title: string; sub: string; tone: string }) => (
+  <div data-reveal className="flex items-start gap-3 rounded-[22px] bg-white p-4 ring-1 ring-line">
+    <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white " + tone}>{icon}</span>
+    <div>
+      <p className="text-[16px] font-semibold">{title}</p>
+      <p className="text-[14px] leading-snug text-ink-soft">{sub}</p>
     </div>
-  );
-  const Arrow = () => <div className="flex items-center justify-center py-1 text-ink-soft md:py-0" aria-hidden><ArrowRight className="rotate-90 md:rotate-0" size={22} /></div>;
+  </div>
+);
+const Arrow = () => <div className="flex items-center justify-center py-1 text-ink-soft md:py-0" aria-hidden><ArrowRight className="rotate-90 md:rotate-0" size={22} /></div>;
+
+export function Architecture() {
   return (
     <section id="how" className="scroll-mt-10 bg-[#FBFAF9]">
       <div className="mx-auto max-w-[1080px] px-6 py-24 md:py-32">

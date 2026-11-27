@@ -24,21 +24,6 @@ export async function seedDemo() {
   const now = Date.now();
   const today = startOfDay(now);
 
-  await db.profile.put({
-    id: "me",
-    name: "Maya",
-    diabetesType: "type2",
-    units: "mgdl",
-    targetLow: 70,
-    targetHigh: 180,
-    wakeTime: "06:45",
-    bedTime: "22:30",
-    reminderStyle: "short",
-    waterGoalMl: 2000,
-    onboarded: true,
-    isDemo: true,
-    createdAt: now - 15 * DAY,
-  });
   const metId = await db.meds.add({
     name: "Metformin",
     dose: "500 mg",
@@ -197,4 +182,20 @@ export async function seedDemo() {
     { kind: "water", title: "Water break", time: "15:00", enabled: true },
     { kind: "checkin", title: "Evening check-in", time: "20:00", enabled: true },
   ]);
+  // profile last: the app treats an onboarded profile as "ready", so all data must exist first
+  await db.profile.put({
+    id: "me",
+    name: "Maya",
+    diabetesType: "type2",
+    units: "mgdl",
+    targetLow: 70,
+    targetHigh: 180,
+    wakeTime: "06:45",
+    bedTime: "22:30",
+    reminderStyle: "short",
+    waterGoalMl: 2000,
+    onboarded: true,
+    isDemo: true,
+    createdAt: now - 15 * DAY,
+  });
 }

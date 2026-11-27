@@ -257,7 +257,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
           <p className="mt-3 text-[13px] font-medium text-orange-ink">{NOT_MEDICAL_ADVICE}</p>
         </div>
       </div>
-      <ProfileEditor open={editProfile} profile={profile} onClose={() => setEditProfile(false)} />
+      <ProfileEditor key={editProfile ? "open" : "closed"} open={editProfile} profile={profile} onClose={() => setEditProfile(false)} />
     </div>
   );
 }
@@ -266,13 +266,6 @@ function ProfileEditor({ open, profile, onClose }: { open: boolean; profile: Pro
   const [p, setP] = useState(profile);
   const [low, setLow] = useState(fromMgdl(profile.targetLow, profile.units));
   const [high, setHigh] = useState(fromMgdl(profile.targetHigh, profile.units));
-  useEffect(() => {
-    if (open) {
-      setP(profile);
-      setLow(fromMgdl(profile.targetLow, profile.units));
-      setHigh(fromMgdl(profile.targetHigh, profile.units));
-    }
-  }, [open, profile]);
   return (
     <Sheet open={open} onClose={onClose} title="Profile">
       <div className="space-y-4">

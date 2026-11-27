@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getSettings, DEFAULT_SETTINGS } from "./db";
 
@@ -12,20 +12,16 @@ export function useSettings() {
 export function useMeds() {
   return useLiveQuery(() => db.meds.filter((m) => m.active).toArray(), [], []);
 }
+function subscribeOnline(cb: () => void) {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
 export function useOnline() {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    setOn(navigator.onLine);
-    const a = () => setOn(true);
-    const b = () => setOn(false);
-    window.addEventListener("online", a);
-    window.addEventListener("offline", b);
-    return () => {
-      window.removeEventListener("online", a);
-      window.removeEventListener("offline", b);
-    };
-  }, []);
-  return on;
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 /** re-render every `ms` (default 1 min) for time-based UI */
 export function useNow(ms = 60_000) {
@@ -36,14 +32,12 @@ export function useNow(ms = 60_000) {
   }, [ms]);
   return now;
 }
+const RM = "(prefers-reduced-motion: reduce)";
+function subscribeRM(cb: () => void) {
+  const m = window.matchMedia(RM);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+}
 export function useReducedMotion() {
-  const [r, setR] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setR(m.matches);
-    const f = () => setR(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, []);
-  return r;
+  return useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
 }

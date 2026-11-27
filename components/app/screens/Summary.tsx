@@ -29,10 +29,12 @@ export function Summary({ onBack }: { onBack: () => void }) {
   const [source, setSource] = useState<Source | null>(null);
   const [short, setShort] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [generatedAt, setGeneratedAt] = useState(0);
   const last = useLiveQuery(() => db.reports.orderBy("createdAt").reverse().first(), []);
 
   const run = async () => {
     setBusy(true);
+    setGeneratedAt(Date.now());
     setSections([]);
     setSource(null);
     const r = await generateDoctorSummary(days, (s, src) => {
@@ -42,6 +44,7 @@ export function Summary({ onBack }: { onBack: () => void }) {
     setSections(r.sections);
     setSource(r.source);
     setShort(!!r.short);
+    setGeneratedAt(Date.now());
     setBusy(false);
   };
 
@@ -79,7 +82,7 @@ export function Summary({ onBack }: { onBack: () => void }) {
               <div>
                 <p className="font-display text-[20px] font-semibold">{profile?.name ?? "Patient"}</p>
                 <p className="text-[12.5px] text-ink-soft">
-                  {profile?.diabetesType.replace("type", "Type ")} · last {sections.length ? days : last?.rangeDays} days · {fmtDay(last && !sections.length ? last.createdAt : Date.now())}
+                  {profile?.diabetesType.replace("type", "Type ")} · last {sections.length ? days : last?.rangeDays} days · {fmtDay(last && !sections.length ? last.createdAt : generatedAt || last?.createdAt || 0)}
                 </p>
               </div>
               {shownSource && <SourceBadge source={shownSource} />}

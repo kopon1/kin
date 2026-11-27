@@ -73,7 +73,7 @@ export function ruleBriefing(ctx: KinContext): string {
   const slots = doseSlotsFor(Date.now(), ctx.meds, ctx.recentLogs);
   const next = slots.find((s) => s.status === "due" || s.status === "upcoming");
   const missed = slots.filter((s) => s.status === "missed");
-  if (missed.length) parts.push(`Looks like ${missed[0].med.name} at ${missed[0].time} hasn't been logged yet.`);
+  if (missed.length) parts.push(`Looks like ${missed[0].med.name} at ${fmtTime(missed[0].scheduledAt)} hasn't been logged yet.`);
   else if (next) parts.push(`Next up: ${next.med.name} at ${fmtTime(next.scheduledAt)}.`);
   if (ctx.stats7.count) parts.push(`You were ${ctx.stats7.tir}% in range this week (avg ${fmtGlucose(ctx.stats7.avg, units)}).`);
   const skip = ctx.memories.find((m) => /breakfast/i.test(m.text));

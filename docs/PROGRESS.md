@@ -36,5 +36,12 @@
 - Compared against family.co at 1440 and 393. Fixed cluster bleed, heading widths, row headline size and mobile body size. Screenshots: `docs/screens/phase5-*.jpeg`.
 - `/app/?demo=1` loads Maya (asks first if real data exists).
 
+## Phase 6: Ship ✅
+- `tsc` clean, `eslint app components lib` clean (fixed set-state-in-effect, static components, impure render). `pnpm build` produces a static export in `out/`.
+- Production build tested on `python3 -m http.server -d out`: service worker active, app shell cached, `/app` reloads **offline** and chat still logs through the rule engine.
+- Reduced motion: all content visible, no loops, no console errors.
+- Fixed a demo-seed race (the profile is now written last, so reminders and the briefing don't see empty data).
+- Added README.md, LICENSE (MIT), .env.example, firebase.json, .firebaserc (placeholder id), docs/HANDOFF.md. **Not deployed.**
+
 ## Next
-- Phase 6: ship (build, offline, console, reduced motion, README, LICENSE, .env.example, firebase.json, HANDOFF).
+- Phase 7: polish (accessibility contrast/labels, timing, empty states).
