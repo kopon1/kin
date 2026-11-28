@@ -185,6 +185,17 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
       if (!out.glucose.some((g) => g.mgdl === mg)) out.glucose.push({ mgdl: mg, context });
     }
   }
+  // bare reading: "I had 142 after lunch", "I'm at 64", "dropped to 58", "woke up at 130"
+  if (!out.glucose.length) {
+    const bare = t.match(
+      /\b(?:i(?:'m| am)?\s+(?:had|at|got|was|hit)|i'm|im|it'?s|was|hit|dropped to|went up to|spiked to|woke up (?:at|with)|came (?:in|back) at)\s+(?:a\s+)?(\d{2,3})\b(?!\s*(?:[:.]\d|min|minutes|ml|g\b|grams|cups?|glass|steps|hours?|hrs?|h\b|am\b|pm\b|kcal|cal|%|units?|mg\b|x\b|times|years?|kg|lbs?|pounds|o'?clock))/i,
+    );
+    const mg = bare ? Number(bare[1]) : 0;
+    if (mg >= 40 && mg <= 600 && units === "mgdl") {
+      const context: GlucoseContext = /fasting|woke|wake/i.test(lower) ? "fasting" : /after (breakfast|lunch|dinner|eating|a meal|meal|food)/i.test(lower) ? "after_meal" : /before (breakfast|lunch|dinner|eating|meal)/i.test(lower) ? "before_meal" : /bed ?time|before bed/i.test(lower) ? "bedtime" : "random";
+      out.glucose.push({ mgdl: mg, context });
+    }
+  }
   if (isQuestion && !out.glucose.length && !/\b(i (took|had|ate|drank|walked|slept|forgot|missed))\b/i.test(t)) return out;
 
   // medications
@@ -215,7 +226,7 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
   const meal = t.match(
     /\b(?:i\s+)?(?:had|ate|eating|just ate|for (?:breakfast|lunch|dinner))\s+(?!my\b|a walk|water|some water|\d+ ?(?:glass|ml|cups?))([^.!?,;]{3,80})/i,
   );
-  if (meal && !/\b(metformin|pill|med|dose)\b/i.test(meal[1])) {
+  if (meal && !/\b(metformin|pill|med|dose)\b/i.test(meal[1]) && !/^\s*\d{2,3}\b/.test(meal[1])) {
     const desc = meal[1].trim().replace(/\s+for (breakfast|lunch|dinner|a snack|snack)$/i, "").replace(/^(a|an|some)\s+/i, "");
     out.meals.push({ description: desc.charAt(0).toUpperCase() + desc.slice(1), mealType: mealTypeFor(t, new Date(now).getHours()) });
   } else if (/\b(skipped|no) (breakfast|lunch|dinner)\b/i.test(t)) {

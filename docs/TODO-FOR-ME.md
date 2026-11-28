@@ -13,7 +13,6 @@ In priority order.
    - `public/mascot/kin-reference.png` and `kin-action-sheet.png`.
    - `public/avatars/`: demo persona avatar. An original SVG of Maya is used for now.
    - `docs/codrops-mascot-animation.md`: technique notes. I used the techniques named in the brief.
-6. **Apple emoji and memoji** in `public/apple_emoji` and `public/apple_memoji` can't be used (brief and licence). Delete them or replace them with Fluent; they are excluded from deploys.
 7. Record the YouTube demo and write the Devpost post.
 8. Deploy (commands are in `docs/HANDOFF.md`).
 

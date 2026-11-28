@@ -26,7 +26,6 @@ Everything in the brief was built autonomously: phases 0 to 6, plus part of the 
 2. **Prompt API origin trial for the live site.** Register `https://kin-health-companion.web.app` at developer.chrome.com/origintrials (Prompt API) and put the token in `.env.local` as `NEXT_PUBLIC_PROMPT_API_ORIGIN_TRIAL`. Then run `pnpm build && npx firebase-tools deploy --only hosting`. Without it, visitors to the live site get cloud replies; localhost only needs the Chrome flag.
 3. **Record the video** (`docs/VIDEO-SCRIPT.md`), upload it to YouTube as public, and set `NEXT_PUBLIC_DEMO_VIDEO_URL` (then rebuild and deploy).
 4. **Submit on Devpost** using `docs/DEVPOST.md`.
-5. Optional: delete `public/apple_emoji` and `public/apple_memoji` locally.
 
 ## Publishing updates
 

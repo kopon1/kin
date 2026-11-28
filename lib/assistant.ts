@@ -10,7 +10,7 @@ import { buildContext, KIN_PERSONA } from "./context";
 import { generateText, generateJSON, NoAIError } from "./ai";
 import { ruleReply, ruleBriefing } from "./rules";
 import { adherence, glucoseStatsFrom } from "./stats";
-import { DAY, dayKey, fmtDay, fmtTime } from "./time";
+import { DAY, dayKey, fmtDay, fmtTime, partOfDay } from "./time";
 import { fmtGlucose, unitLabel, fromMgdl } from "./units";
 
 export interface TurnResult {
@@ -112,7 +112,7 @@ async function paceReply(full: string, hooks: { onPhase?: (p: "thinking" | "stre
 export async function getBriefing(force = false): Promise<{ text: string; source: Source }> {
   const s = await getSettings();
   const today = dayKey();
-  if (!force && s.briefing?.date === today) return s.briefing;
+  if (!force && s.briefing?.date === today && s.briefing.part === partOfDay()) return s.briefing;
   const ctx = await buildContext("today morning briefing meds glucose appointment breakfast", { turns: 0, logsDays: 2 });
   let out: { text: string; source: Source };
   try {
@@ -124,7 +124,7 @@ export async function getBriefing(force = false): Promise<{ text: string; source
   } catch {
     out = { text: ruleBriefing(ctx), source: "local_rules" };
   }
-  await patchSettings({ briefing: { date: today, ...out } });
+  await patchSettings({ briefing: { date: today, part: partOfDay(), ...out } });
   return out;
 }
 

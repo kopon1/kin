@@ -114,4 +114,4 @@ All data lives in your browser's IndexedDB. Nothing is sent anywhere unless the 
 
 ## License
 
-MIT (see `LICENSE`). Kin is not a medical device and does not provide medical advice.
+Apache-2.0 (see `LICENSE`). Kin is not a medical device and does not provide medical advice.
