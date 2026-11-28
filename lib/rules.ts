@@ -69,6 +69,8 @@ export function ruleReply(text: string, ctx: KinContext, ex: Extraction, chips: 
     return `I can't advise on doses. That's one for your care team. I can add it to your questions for your next visit.`;
   if (/(thank|thanks|ty)\b/.test(t)) return `Anytime${name ? `, ${name}` : ""}. 💙`;
 
+  if (/\?$|^(what|who|when|where|which|why|how|do|does|did|is|am|are|can)\b/.test(t))
+    return `I don't know that one yet${name ? `, ${name}` : ""}. Tell me and I'll remember it. I'm offline right now, so I can only answer from what you've told me.`;
   return `Got it, I've saved that${name ? `, ${name}` : ""}. I'm in offline mode right now, so I can log things and answer simple questions from what I remember. Turn on on-device AI in Settings for full conversations.`;
 }
 

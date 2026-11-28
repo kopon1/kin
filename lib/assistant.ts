@@ -79,11 +79,33 @@ export async function sendMessage(
       if (!(e instanceof NoAIError)) console.warn("[kin] generation failed", e);
       replyText = ruleReply(text, ctx, ex, chips);
       source = "local_rules";
+      await paceReply(replyText, hooks);
     }
   }
   const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level };
   reply.id = await db.messages.add(reply);
   return { reply, chips, safety };
+}
+
+/** Offline rule replies are computed instantly. Give them the same rhythm as a model reply
+ *  (a short "thinking" beat, then a word-by-word stream) so the chat feels consistent.
+ *  Never used for safety replies, which must appear immediately. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function paceReply(full: string, hooks: { onPhase?: (p: "thinking" | "streaming") => void; onDraft?: (t: string) => void }) {
+  if (!hooks.onDraft) return;
+  const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  hooks.onPhase?.("thinking");
+  await sleep(reduced ? 250 : 550 + Math.random() * 450);
+  if (reduced) return;
+  hooks.onPhase?.("streaming");
+  const words = full.split(/(\s+)/);
+  const perWord = Math.max(14, Math.min(38, 1100 / Math.max(1, words.length / 2))); // whole reply in ≈1.1 s max
+  let out = "";
+  for (let i = 0; i < words.length; i += 2) {
+    out += words[i] + (words[i + 1] ?? "");
+    hooks.onDraft(out);
+    await sleep(perWord + (/[.,!?]$/.test(words[i]) ? 60 : 0));
+  }
 }
 
 // ── Daily briefing (Kin speaks first) ───────────────────────────────────────
