@@ -18,6 +18,9 @@ import { TIRRing, Progress } from "../Ring";
 import { SafetyCard } from "../SafetyCard";
 import { markDose, undoDose, addWater, removeLastWater } from "../actions";
 import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
+import { World } from "../World";
+import { Tour } from "../Tour";
+import { QuickAdd } from "./Log";
 import type { Nav } from "../nav";
 import { cn } from "@/lib/cn";
 
@@ -42,6 +45,19 @@ export function Home({ nav }: { nav: Nav }) {
   const nextAppt = useLiveQuery(() => db.appointments.where("at").above(Date.now()).first(), []);
   const [brief, setBrief] = useState<{ text: string; source: Source } | null>(briefCache);
   const [briefLoading, setBriefLoading] = useState(false);
+  const [logging, setLogging] = useState(false);
+  const [view, setViewState] = useState<"cards" | "world">(() => (typeof localStorage !== "undefined" && localStorage.getItem("kin-home-view") === "world" ? "world" : "cards"));
+  useEffect(() => {
+    const toCards = () => setViewState("cards");
+    window.addEventListener("kin:tour", toCards);
+    return () => window.removeEventListener("kin:tour", toCards);
+  }, []);
+  const setView = (v: "cards" | "world") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("kin-home-view", v);
+    } catch {}
+  };
 
   useEffect(() => {
     let alive = true;
@@ -104,12 +120,36 @@ export function Home({ nav }: { nav: Nav }) {
 
       {recentLow && <div className="@3xl:col-span-2"><SafetyCard alert={LOW_ALERT} /></div>}
 
+      {/* Dashboard | World */}
+      <div className="order-0 flex px-1 @3xl:col-span-2" data-tour="view-toggle">
+        <div className="relative flex rounded-full bg-btn-soft p-1" role="tablist" aria-label="Home view">
+          {(["cards", "world"] as const).map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={cn("relative z-10 h-9 rounded-full px-4 text-[14px] font-semibold transition-colors", view === v ? "text-white" : "text-ink-soft")}
+            >
+              {view === v && <motion.span layoutId="home-view-pill" className="absolute inset-0 -z-10 rounded-full bg-btn" transition={{ type: "spring", damping: 30, stiffness: 420 }} />}
+              {v === "cards" ? "Dashboard" : "Kin's world"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view === "world" ? (
+        <motion.div key="world" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }} className="order-1 @3xl:order-none @3xl:col-span-2">
+          <World nav={nav} onLog={() => setLogging(true)} />
+        </motion.div>
+      ) : (
+      <>
       {/* Left column on wide screens; "contents" keeps phone order via order-* */}
       <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
       {/* Briefing: Kin peeks over the card and speaks first */}
-      <motion.section {...rise(1)} className="relative order-1 pt-[66px] @3xl:order-none" aria-label="Today's briefing from Kin">
+      <motion.section {...rise(1)} className="relative order-1 pt-[66px] @3xl:order-none" aria-label="Today's briefing from Kin" data-tour="briefing">
         <div className={cn("pointer-events-none absolute inset-x-0 top-0 h-[84px] [&_svg]:pointer-events-auto", peeking && "overflow-hidden")}>
-          <div className="absolute bottom-[-12px] left-6">
+          <div className="absolute bottom-[-12px] left-6" data-tour="kin">
             <Kin size={96} action={firstVisit ? "peek" : undefined} mood={latestBand === "low" ? "concerned" : "idle"} followPointer listen playful />
           </div>
         </div>
@@ -141,7 +181,7 @@ export function Home({ nav }: { nav: Nav }) {
       </motion.section>
 
       {/* Meds */}
-      <motion.section {...rise(3)} className="order-3 rounded-[28px] bg-bg-soft p-5 @3xl:order-none" aria-label="Today's meds">
+      <motion.section {...rise(3)} className="order-3 rounded-[28px] bg-bg-soft p-5 @3xl:order-none" aria-label="Today's meds" data-tour="meds">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-[18px] font-semibold">Today&apos;s meds</h2>
           <button className="press text-[14px] font-medium text-blue-ink" onClick={() => nav.setTab("meds")}>See all</button>
@@ -189,7 +229,7 @@ export function Home({ nav }: { nav: Nav }) {
       {/* Right column on wide screens */}
       <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
       {/* Glucose */}
-      <motion.button {...rise(2)} onClick={() => nav.open({ name: "glucose" })} className="press order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 text-left transition-colors hover:bg-[#f1efeb] @3xl:order-none" aria-label="Glucose: open history">
+      <motion.button {...rise(2)} onClick={() => nav.open({ name: "glucose" })} className="press order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 text-left transition-colors hover:bg-[#f1efeb] @3xl:order-none" aria-label="Glucose: open history" data-tour="glucose">
         <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
           <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
           <span className="text-[11px] leading-tight text-ink-soft">in range</span>
@@ -217,7 +257,7 @@ export function Home({ nav }: { nav: Nav }) {
 
       {/* Water + appointment */}
       <motion.div {...rise(4)} className="order-4 grid grid-cols-2 gap-3 @3xl:order-none">
-        <section className="flex flex-col rounded-[28px] bg-bg-soft p-4" aria-label="Water">
+        <section className="flex flex-col rounded-[28px] bg-bg-soft p-4" aria-label="Water" data-tour="water">
           <button onClick={() => nav.open({ name: "water" })} className="press text-left" aria-label="Water: open tracker">
             <div className="flex items-center gap-2">
               <IconCircle tone="blue" size={32}><Droplets size={16} /></IconCircle>
@@ -254,7 +294,7 @@ export function Home({ nav }: { nav: Nav }) {
       </motion.div>
 
       {/* Quick actions */}
-      <motion.section {...rise(5)} className="order-5 @3xl:order-none" aria-label="Quick actions">
+      <motion.section {...rise(5)} className="order-5 @3xl:order-none" aria-label="Quick actions" data-tour="actions">
         <div className="grid grid-cols-4 gap-2">
           {[
             { label: "Log", icon: <Plus size={20} />, tone: "ink" as const, on: () => nav.open({ name: "log" }) },
@@ -275,8 +315,12 @@ export function Home({ nav }: { nav: Nav }) {
         <ChevronRight size={18} className="text-ink-soft" />
       </button>
       </div>
+      </>
+      )}
       <p className="order-7 px-2 text-center text-[11.5px] text-ink-soft @3xl:order-none @3xl:col-span-2 @3xl:pt-4">Kin is not medical advice.</p>
       <span className="sr-only">{startOfDay(now)}</span>
+      <QuickAdd open={logging} onClose={() => setLogging(false)} />
+      <Tour />
     </div>
   );
 }

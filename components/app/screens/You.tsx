@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Bell, Brain, ChevronRight, Cpu, Download, FileText, HeartPulse, ListChecks, Lock, RotateCcw, Upload, UserRound } from "lucide-react";
+import { Bell, Brain, ChevronRight, Cpu, Download, FileText, HeartPulse, ListChecks, Lock, RotateCcw, Upload, UserRound, Sparkles } from "lucide-react";
 import { db, exportAll, importAll, patchSettings, resetAll } from "@/lib/db";
 import { seedDemo } from "@/lib/demo";
 import { aiAvailability, initializeDeviceModel, firebaseConfigured, DEVICE_UNAVAILABLE_HINT } from "@/lib/ai";
@@ -16,6 +16,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { SourceBadge } from "@/components/ui/SourceBadge";
 import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
+import { startTour } from "../Tour";
 import { ScreenHeader } from "../ScreenHeader";
 import { Sheet } from "../Sheet";
 import type { Nav } from "../nav";
@@ -194,6 +195,18 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
             )}
           </div>
         </section>
+
+        <Group title="HELP">
+          <Row
+            icon={<IconCircle tone="blue" size={34}><Sparkles size={16} /></IconCircle>}
+            title="Replay the tour"
+            sub="Kin shows you around the dashboard"
+            onClick={() => {
+              nav.setTab("home");
+              setTimeout(startTour, 450);
+            }}
+          />
+        </Group>
 
         <Group title="YOUR DATA">
           <Row
