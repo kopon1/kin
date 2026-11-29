@@ -72,3 +72,19 @@ export async function aiSuggestions(context: string): Promise<string[] | null> {
 
 /** Logging suggestions fill the box for the person to confirm; questions send straight away. */
 export const isLogSuggestion = (s: string) => /\s$/.test(s) || /^(log|had|took|ate|drank|walked|slept|my (glucose|fasting|sugar))\b/i.test(s.trim());
+
+const STOP = new Set(["log", "logged", "had", "took", "my", "a", "an", "the", "for", "with", "me", "about", "what", "how", "why", "are", "is", "do", "today", "help", "some"]);
+const words = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+/** Keep up to `n` suggestions that don't overlap ("Log my lunch" and "Had lunch" count as one). */
+export function pickDistinct(items: string[], n = 4) {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const it of items) {
+    const w = words(it);
+    if (w.some((x) => seen.has(x))) continue;
+    w.forEach((x) => seen.add(x));
+    out.push(it);
+    if (out.length >= n) break;
+  }
+  return out;
+}

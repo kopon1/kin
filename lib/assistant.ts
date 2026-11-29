@@ -8,6 +8,7 @@ import {
 import { applyExtraction, markMemoriesUsed, upsertMemory } from "./memory";
 import { buildContext, KIN_PERSONA } from "./context";
 import { generateText, generateJSON, NoAIError } from "./ai";
+import { getActiveThread } from "./chat";
 import { ruleReply, ruleBriefing } from "./rules";
 import { adherence, glucoseStatsFrom } from "./stats";
 import { DAY, dayKey, fmtDay, fmtTime, partOfDay } from "./time";
@@ -26,7 +27,8 @@ export async function sendMessage(
   const now = Date.now();
   const profile = await getProfile();
   const meds = await db.meds.filter((m) => m.active).toArray();
-  await db.messages.add({ role: "user", text, at: now });
+  const thread = await getActiveThread();
+  await db.messages.add({ role: "user", text, at: now, thread });
 
   // 1. Regex safety net first (instant), then AI extraction
   hooks.onPhase?.("extracting");
@@ -82,7 +84,7 @@ export async function sendMessage(
       await paceReply(replyText, hooks);
     }
   }
-  const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level };
+  const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level, thread };
   reply.id = await db.messages.add(reply);
   return { reply, chips, safety };
 }
@@ -335,7 +337,7 @@ async function runProactive(): Promise<Message | null> {
   const already = await db.messages.filter((m) => !!m.proactive && dayKey(m.at) === today).count();
   if (already) return null;
   const b = await getBriefing();
-  const m: Message = { role: "kin", text: b.text, at: Date.now(), source: b.source, proactive: true };
+  const m: Message = { role: "kin", text: b.text, at: Date.now(), source: b.source, proactive: true, thread: await getActiveThread() };
   m.id = await db.messages.add(m);
   return m;
 }

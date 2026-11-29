@@ -158,7 +158,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
               </div>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2"><Bell size={16} /><p className="text-[15px] font-medium">Notifications</p></div>
+              <div className="flex items-center gap-2"><Bell size={16} /><div><p className="text-[15px] font-medium">Browser notifications</p><p className="text-[12px] text-ink-soft">Optional. Reminders always show inside Kin (the bell on Home).</p></div></div>
               <Button
                 size="sm"
                 variant={settings.notifications ? "soft" : "primary"}

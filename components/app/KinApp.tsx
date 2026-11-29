@@ -123,7 +123,7 @@ export function KinApp() {
         />
         <main className={tab === "chat" && !top ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto"} id="kin-main">
           {tab === "chat" ? (
-            <motion.div key="chat" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={TAB_FADE} className="mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col">
+            <motion.div key="chat" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={TAB_FADE} className="flex min-h-0 w-full flex-1 flex-col">
               <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} nav={nav} />
             </motion.div>
           ) : (

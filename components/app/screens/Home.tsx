@@ -20,6 +20,7 @@ import { markDose, undoDose, addWater, removeLastWater } from "../actions";
 import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import { World } from "../World";
 import { AvatarMenu } from "../AvatarMenu";
+import { NotificationBell } from "../NotificationBell";
 import { Tour } from "../Tour";
 import { QuickAdd } from "./Log";
 import type { Nav } from "../nav";
@@ -112,7 +113,10 @@ export function Home({ nav }: { nav: Nav }) {
             Good {partOfDay(now)}{firstName ? `, ${firstName}` : ""}
           </h1>
         </div>
-        <AvatarMenu profile={profile} nav={nav} />
+        <div className="flex items-center gap-2">
+          <NotificationBell nav={nav} />
+          <AvatarMenu profile={profile} nav={nav} />
+        </div>
       </motion.header>
       {profile?.isDemo && (
         <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: Maya is fictional. Her data lives only in this browser.</p>

@@ -81,6 +81,8 @@ export interface Message {
   chips?: Chip[];
   safety?: SafetyLevel;
   proactive?: boolean;
+  /** chat this message belongs to (lib/chat.ts) */
+  thread?: number;
 }
 
 export interface Checkin {
@@ -117,6 +119,8 @@ export interface Nudge {
   kind: Reminder["kind"];
   medId?: number;
   dismissed?: boolean;
+  /** seen in the in-app notification centre */
+  read?: boolean;
 }
 
 export interface Appointment {
@@ -153,6 +157,8 @@ export interface Settings {
   chatSince?: number;
   /** Start times of earlier chats (each "New chat" pushes the previous start). */
   chatStarts?: number[];
+  /** the chat currently open (lib/chat.ts) */
+  activeThread?: number;
   /** Day the demo data was last aligned to (the demo rolls forward so it always ends today). */
   demoDay?: string;
   /** Cached AI chat suggestions. */

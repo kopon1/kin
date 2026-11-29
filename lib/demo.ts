@@ -215,6 +215,11 @@ async function runSeed() {
  *  forward by whole days (so the data always ends today) and drop anything that lands in the future.
  *  Shifting, not reseeding, keeps whatever the person added to the demo. */
 export async function rollDemoForward() {
+  // self-repair: a chat start in the future hides every new message (bug in the first roll-forward)
+  const st = await db.settings.get("app");
+  const nowT = Date.now();
+  if (st && ((st.chatSince ?? 0) > nowT || (st.activeThread ?? 0) > nowT || (st.chatStarts ?? []).some((t) => t > nowT)))
+    await patchSettings({ chatSince: Math.min(st.chatSince ?? 0, startOfDay(nowT)), chatStarts: (st.chatStarts ?? []).filter((t) => t <= nowT), activeThread: undefined });
   const profile = await db.profile.get("me");
   if (!profile?.isDemo) return;
   const settings = await db.settings.get("app");
@@ -226,32 +231,39 @@ export async function rollDemoForward() {
   if (days <= 0) return;
   const shift = days * DAY;
   const now = Date.now();
+  // only the original demo data moves; anything the person did on later days stays where it is
+  const cutoff = new Date(y, m - 1, d).getTime() + DAY;
+  const mv = (t: number) => (t < cutoff ? t + shift : t);
   await db.transaction("rw", [db.logs, db.checkins, db.messages, db.appointments, db.nudges, db.memories, db.profile], async () => {
     await db.logs.toCollection().modify((l) => {
-      l.at += shift;
+      l.at = mv(l.at);
     });
     await db.logs.where("at").above(now).delete();
     const cks = await db.checkins.toArray();
     await db.checkins.clear();
-    await db.checkins.bulkAdd(cks.map((c) => ({ ...c, at: c.at + shift, date: dayKey(c.at + shift) })).filter((c) => c.at <= now && c.date <= today));
+    const moved = cks.map((c) => ({ ...c, at: mv(c.at), date: dayKey(mv(c.at)) })).filter((c) => c.at <= now);
+    const byDate = new Map(moved.map((c) => [c.date, c])); // one check-in per day
+    await db.checkins.bulkAdd([...byDate.values()]);
     await db.messages.toCollection().modify((x) => {
-      x.at += shift;
+      x.at = mv(x.at);
+      if (x.thread != null) x.thread = mv(x.thread);
     });
     await db.messages.where("at").above(now).delete();
     await db.appointments.toCollection().modify((a) => {
-      a.at += shift;
+      if (a.at < cutoff + 60 * DAY && (a.notes ?? "").length >= 0) a.at = a.at + shift;
     });
     await db.nudges.clear();
     await db.memories.toCollection().modify((x) => {
       const mm = x as unknown as Record<string, number>;
-      for (const k of ["createdAt", "lastUsedAt", "updatedAt"]) if (typeof mm[k] === "number") mm[k] += shift;
+      for (const k of ["createdAt", "lastUsedAt", "updatedAt"]) if (typeof mm[k] === "number") mm[k] = mv(mm[k]);
     });
     await db.profile.update("me", { createdAt: profile.createdAt + shift });
   });
   await patchSettings({
     demoDay: today,
     briefing: undefined,
-    chatSince: settings?.chatSince ? settings.chatSince + shift : settings?.chatSince,
-    chatStarts: settings?.chatStarts?.map((t) => t + shift),
+    chatSince: settings?.chatSince ? Math.min(now, mv(settings.chatSince)) : settings?.chatSince,
+    chatStarts: settings?.chatStarts?.map((t) => Math.min(now, mv(t))),
+    activeThread: settings?.activeThread != null ? Math.min(now, mv(settings.activeThread)) : undefined,
   });
 }

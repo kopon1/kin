@@ -7,6 +7,7 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 import "./globals.css";
 import { SWRegister } from "@/components/SWRegister";
+import { KeyboardFocus } from "@/components/KeyboardFocus";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <SWRegister />
         <VercelAnalytics />
+        <KeyboardFocus />
       </body>
     </html>
   );

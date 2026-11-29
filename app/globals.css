@@ -143,10 +143,21 @@ svg.lucide[stroke-width="2"] {
   }
 }
 
+/* Focus rings only for keyboard users: html[data-kbd] is set on Tab and cleared on any pointer
+   input (components/KeyboardFocus.tsx). Mouse and touch never see a browser outline. */
+:focus,
 :focus-visible {
+  outline: none;
+}
+html[data-kbd] :focus-visible {
   outline: 2.5px solid var(--blue-ink);
   outline-offset: 2px;
-  border-radius: 12px;
+}
+
+/* List rows that already show selection: soft ring instead of the thick outline */
+button.soft-focus:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(77, 172, 255, 0.45);
 }
 
 /* Mascot, illustrations and images: no focus box (Kin's reaction is the feedback). */

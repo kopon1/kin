@@ -2,6 +2,7 @@ import { db, getProfile } from "./db";
 import type { Appointment, Checkin, LogEntry, Med, Memory, Message, Profile } from "./types";
 import { rankMemories } from "./memory";
 import { glucoseStatsFrom, doseSlotsFor, waterToday, type GlucoseStats } from "./stats";
+import { legacyBounds, threadOf, activeThread } from "./chat";
 import { tokens } from "./extract";
 import { DAY, fmtDay, fmtTime, partOfDay } from "./time";
 import { fmtGlucose, unitLabel, fromMgdl } from "./units";
@@ -58,7 +59,8 @@ function line(l: LogEntry, units: Profile["units"], meds: Med[]) {
 export async function buildContext(query: string, opts: { turns?: number; logsDays?: number } = {}): Promise<KinContext> {
   const now = Date.now();
   const settings = await db.settings.get("app");
-  const since = settings?.chatSince ?? 0;
+  const bounds = legacyBounds(settings);
+  const active = activeThread(settings);
   const [profile, meds, memAll, logs7, checkins, msgs, appts] = await Promise.all([
     getProfile(),
     db.meds.filter((m) => m.active).toArray(),
@@ -74,7 +76,7 @@ export async function buildContext(query: string, opts: { turns?: number; logsDa
   const recentLogs = logs7.filter((l) => l.at > now - logsDays * DAY).sort((a, b) => b.at - a.at);
   const stats7 = glucoseStatsFrom(logs7, profile?.targetLow, profile?.targetHigh);
   // RECENT CHAT is only the current thread; everything older is still searchable below
-  const turns = msgs.filter((m) => m.at >= since).slice(0, opts.turns ?? 6).reverse();
+  const turns = msgs.filter((m) => threadOf(m, bounds) === active).slice(0, opts.turns ?? 6).reverse();
   const turnSet = new Set(turns);
   const q = new Set(tokens(query));
   const related = msgs
