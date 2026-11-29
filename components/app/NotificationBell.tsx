@@ -52,7 +52,9 @@ export function NotificationBell({ nav }: { nav: Nav }) {
     else if (n.kind === "checkin") nav.open({ name: "checkin" });
     else if (n.kind === "appointment") nav.setTab("calendar");
   };
-  const actLabel = (n: Nudge) => (n.kind === "med" ? "Mark taken" : n.kind === "water" ? "+ Glass" : n.kind === "checkin" ? "Check in" : n.kind === "appointment" ? "Open" : null);
+  // actions only make sense for today's reminders (yesterday's dose can't be "marked taken" now)
+  const actLabel = (n: Nudge) =>
+    n.firedAt < startOfDay() && n.kind !== "appointment" ? null : n.kind === "med" ? "Mark taken" : n.kind === "water" ? "+ Glass" : n.kind === "checkin" ? "Check in" : n.kind === "appointment" ? "Open" : null;
   const today = startOfDay();
 
   return (
@@ -91,7 +93,7 @@ export function NotificationBell({ nav }: { nav: Nav }) {
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ type: "spring", damping: 28, stiffness: 420 }}
             style={{ transformOrigin: "top right" }}
-            className="absolute top-[calc(100%+10px)] right-0 z-40 flex max-h-[min(520px,70vh)] w-[340px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[22px] border border-line bg-white shadow-[0_16px_44px_-14px_rgba(0,0,0,0.3)]"
+            className="absolute top-[calc(100%+10px)] -right-[52px] z-40 flex max-h-[min(520px,70vh)] w-[340px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[22px] border border-line bg-white shadow-[0_16px_44px_-14px_rgba(0,0,0,0.3)]"
           >
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
               <p className="font-display text-[17px] font-semibold">Notifications</p>

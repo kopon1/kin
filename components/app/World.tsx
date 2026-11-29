@@ -541,14 +541,14 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
         {/* ── stats + planting ── */}
         <aside className="w-panel space-y-3 p-4 @3xl:py-6 @3xl:pr-6 @3xl:pl-0">
           <p className={cn("px-1 font-display text-[18px] font-semibold", night && "text-white")}>Today on the island</p>
-          <ul className="space-y-1.5">
+          <ul className="grid grid-cols-2 gap-1.5 @3xl:grid-cols-1">
             {(["kin", "water", "meds", "checkin", "meal", "visit", "streak"] as Who[]).map((w) => (
               <li key={w}>
-                <button onClick={() => tap(w)} className={cn("press flex w-full items-center gap-3 rounded-[16px] px-3 py-2 text-left transition-colors", open === w ? "bg-white shadow-sm" : night ? "bg-white/10 hover:bg-white/20" : "bg-white/60 hover:bg-white")}>
+                <button onClick={() => tap(w)} className={cn("press flex h-full w-full items-center gap-2.5 rounded-[16px] px-2.5 py-2 text-left transition-colors @3xl:gap-3 @3xl:px-3", open === w ? "bg-white shadow-sm" : night ? "bg-white/10 hover:bg-white/20" : "bg-white/60 hover:bg-white")}>
                   <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white", S[w].tone === "good" ? "bg-green" : S[w].tone === "warn" ? "bg-orange" : "bg-blue")}>{S[w].icon}</span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block text-[12.5px] font-semibold", open === w || !night ? "text-ink-soft" : "text-white/70")}>{S[w].title.split(" · ")[0]}</span>
-                    <span className={cn("block truncate text-[14px] font-medium", open === w || !night ? "text-ink" : "text-white")}>{S[w].stat}</span>
+                    <span className={cn("line-clamp-2 block text-[13px] leading-snug font-medium @3xl:truncate @3xl:text-[14px]", open === w || !night ? "text-ink" : "text-white")}>{S[w].stat}</span>
                   </span>
                 </button>
               </li>
@@ -585,7 +585,7 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
 function Friend({ who, s, onTap, children }: { who: Who; s: { tone: Tone; badge: string; title: string; line: string }; onTap: (w: Who) => void; children: ReactNode }) {
   const h = HOMES[who];
   return (
-    <div data-who={who} className="absolute z-10" style={{ left: `${(h.x / W) * 100}%`, top: `${(h.y / H) * 100}%`, width: `${h.w}cqw`, transform: "translate(-50%, -96%)" }}>
+    <div data-who={who} className="absolute z-10" style={{ left: `${(h.x / W) * 100}%`, top: `${(h.y / H) * 100}%`, width: `max(${h.w}cqw, ${who === "kin" ? 52 : who === "streak" ? 34 : 40}px)`, transform: "translate(-50%, -96%)" }}>
       <div className="w-drop">
         <button
           onClick={(e) => {
@@ -597,7 +597,7 @@ function Friend({ who, s, onTap, children }: { who: Who; s: { tone: Tone; badge:
         >
           <span
             className={cn(
-              "w-badge absolute -top-[0.4cqw] left-1/2 z-10 -translate-x-1/2 rounded-full px-[0.8cqw] py-px text-[clamp(10px,1.25cqw,13px)] font-bold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(0,0,0,0.3)] ring-2 ring-white",
+              "w-badge absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full px-[max(0.8cqw,6px)] py-px text-[clamp(10px,1.25cqw,13px)] font-bold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(0,0,0,0.3)] ring-2 ring-white",
               s.tone === "good" ? "bg-green text-white" : s.tone === "warn" ? "bg-orange text-white" : "bg-white text-ink",
             )}
           >

@@ -207,10 +207,10 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         <button
           onClick={newChat}
           disabled={!!busy || messages.length === 0}
-          className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-btn-soft px-3 text-[13.5px] font-semibold disabled:opacity-40"
+          className="press flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-btn-soft px-2.5 text-[13.5px] font-semibold disabled:opacity-40 @md:px-3"
           aria-label="Start a new chat (Kin keeps its memories)"
         >
-          <SquarePen size={15} /> New chat
+          <SquarePen size={15} /> <span className="hidden @md:inline">New chat</span>
         </button>
       </header>
 
@@ -262,7 +262,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
 
       <>
       {!busy && suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-[max(16px,calc((100%-840px)/2))] pb-2.5" aria-label="Suggestions">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-[max(16px,calc((100%-840px)/2))] pb-2.5 [mask-image:linear-gradient(90deg,#000_85%,transparent)] @2xl:flex-wrap @2xl:overflow-visible @2xl:[mask-image:none]" aria-label="Suggestions">
           <AnimatePresence initial={false} mode="popLayout">
             {suggestions.map((sg, i) => (
               <motion.button
@@ -278,7 +278,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
                     inputRef.current?.focus();
                   } else send(sg);
                 }}
-                className="press h-8 max-w-full truncate rounded-full bg-btn-soft px-3.5 text-[13px] font-medium whitespace-nowrap text-ink hover:bg-[#ebe8e3]"
+                className="press h-8 max-w-full shrink-0 truncate rounded-full bg-btn-soft px-3.5 text-[13px] font-medium whitespace-nowrap text-ink hover:bg-[#ebe8e3]"
               >
                 {sg.trim()}{isLogSuggestion(sg) ? "…" : ""}
               </motion.button>
@@ -287,7 +287,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         </div>
       )}
       <form
-        className="flex items-end gap-2 border-t border-line bg-white px-[max(16px,calc((100%-840px)/2))] py-3"
+        className="flex items-end gap-2 border-t border-line bg-white px-[max(16px,calc((100%-840px)/2))] py-3 pb-5 @3xl:pb-3"
         onSubmit={(e) => {
           e.preventDefault();
           send(text);
@@ -315,7 +315,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
               send(text);
             }
           }}
-          placeholder="Tell Kin a reading, meal or feeling…"
+          placeholder="Message Kin…"
           className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] bg-bg-soft px-4 py-2.5 text-[16px] leading-[1.4] outline-none ring-1 ring-transparent transition focus:bg-white focus:ring-ink/15"
         />
         <button
