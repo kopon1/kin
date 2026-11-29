@@ -80,7 +80,7 @@ pnpm dev                     # http://localhost:3000
 ### Enable on-device AI (Gemini Nano)
 
 1. Chrome **desktop 139+**.
-2. Open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` and set it to **Enabled**, then relaunch.
+2. Open `chrome://flags/#prompt-api` and `chrome://flags/#prompt-api-multimodal-input`, set both to **Enabled**, then relaunch. (Older Chrome builds named these `prompt-api-for-gemini-nano` and `prompt-api-for-gemini-nano-multimodal-input`.)
 3. In Kin, open **You → On-device AI → Turn on** (or the onboarding button) and wait for the download.
 4. Replies now show the **On-device** badge. Turn Wi-Fi off and Kin keeps working.
 

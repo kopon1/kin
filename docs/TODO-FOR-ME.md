@@ -6,7 +6,7 @@ In priority order.
 
 1. **Create a Firebase project**, enable **Firebase AI Logic** (Gemini Developer API), register a Web app, and copy its config into `.env.local` (see `.env.example`).
 2. **App Check:** create a reCAPTCHA Enterprise key and set `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY`. For local dev, set `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN` and register that token in the console.
-3. **Test on-device AI** in Chrome desktop 139+ with `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` enabled. In Kin, go to Settings → "Turn on on-device AI" and watch the download progress.
+3. **Test on-device AI** in Chrome desktop 139+ with `chrome://flags/#prompt-api` and `#prompt-api-multimodal-input` enabled. In Kin, go to Settings → "Turn on on-device AI" and watch the download progress.
 4. **Put the real project id** in `.firebaserc` (it currently says `kin-health-demo`).
 5. **Missing assets** (placeholders are in use):
    - `public/emoji/`: Microsoft Fluent Emoji 3D PNGs (MIT). Flat SVG stand-ins live in `components/art/FlatEmoji.tsx`.
