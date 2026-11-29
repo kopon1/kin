@@ -52,7 +52,7 @@ Three steps:
 
 | File | Line |
 |---|---|
-| `A01_hook` | "If you live with diabetes, the hardest part isn't the doctor's visit. It's every hour in between." |
+| (lines) | The full voice-over now lives in `docs/VIDEO-SCRIPT.md` (12 sections with what to show while you say each one). |
 | `A02_problem` | "Hundreds of small decisions a week: a reading, a skipped breakfast, a missed dose. And no app remembers what you told it last Tuesday." |
 | `A03_meet` | "So I built Kin. A companion that listens, remembers you, and runs on your own device." |
 | `A04_talk` | "You don't fill in forms. You just talk, and Kin logs it for you." |
