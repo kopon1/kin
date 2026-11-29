@@ -20,6 +20,8 @@ import { Log } from "./screens/Log";
 import { Checkin } from "./screens/Checkin";
 import { Summary } from "./screens/Summary";
 import { Memory } from "./screens/Memory";
+import { Glucose } from "./screens/Glucose";
+import { Water } from "./screens/Water";
 import { markDose } from "./actions";
 import type { Nav, Overlay } from "./nav";
 import { KinLogo } from "@/components/kin/KinMark";
@@ -141,6 +143,8 @@ export function KinApp() {
               {top.name === "checkin" && <Checkin onBack={back} />}
               {top.name === "summary" && <Summary onBack={back} />}
               {top.name === "memory" && <Memory onBack={back} />}
+              {top.name === "glucose" && <Glucose onBack={back} />}
+              {top.name === "water" && <Water onBack={back} />}
               {top.name === "appointment" && <AppointmentDetail id={top.id} onBack={back} nav={nav} />}
               </div>
             </motion.div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
-import { CalendarDays, Check, ChevronRight, Droplets, FileText, HeartPulse, MessageCircle, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Droplets, FileText, HeartPulse, MessageCircle, Minus, Plus, RefreshCw } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMeds, useNow, useProfile } from "@/lib/hooks";
 import { doseSlotsFor, glucoseStatsFrom, waterToday } from "@/lib/stats";
@@ -16,8 +16,8 @@ import { IconCircle } from "@/components/ui/IconCircle";
 import { SourceBadge } from "@/components/ui/SourceBadge";
 import { TIRRing, Progress } from "../Ring";
 import { SafetyCard } from "../SafetyCard";
-import { markDose, undoDose, addWater } from "../actions";
-import { MayaAvatar } from "@/components/art/Avatar";
+import { markDose, undoDose, addWater, removeLastWater } from "../actions";
+import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import type { Nav } from "../nav";
 import { cn } from "@/lib/cn";
 
@@ -69,9 +69,7 @@ export function Home({ nav }: { nav: Nav }) {
           {profile?.isDemo ? (
             <MayaAvatar size={44} />
           ) : (
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-butter font-display text-[18px] font-semibold">
-              {firstName.charAt(0) || "K"}
-            </span>
+            <InitialAvatar name={firstName || "Kin"} size={44} />
           )}
         </button>
       </motion.header>
@@ -166,10 +164,11 @@ export function Home({ nav }: { nav: Nav }) {
       {/* Right column on wide screens */}
       <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
       {/* Glucose */}
-      <motion.section {...rise(2)} className="order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 @3xl:order-none" aria-label="Glucose">
+      <motion.button {...rise(2)} onClick={() => nav.open({ name: "glucose" })} className="press order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 text-left transition-colors hover:bg-[#f1efeb] @3xl:order-none" aria-label="Glucose: open history">
         <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
           <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
-          <span className="text-[11px] text-ink-soft">in range · 7d</span>
+          <span className="text-[11px] leading-tight text-ink-soft">in range</span>
+          <span className="text-[10.5px] leading-tight text-ink-soft">7 days</span>
         </TIRRing>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-ink-soft">Latest glucose</p>
@@ -188,22 +187,36 @@ export function Home({ nav }: { nav: Nav }) {
             <p className="mt-1 text-[14px] text-ink-soft">No readings yet. Tell Kin your number.</p>
           )}
         </div>
-      </motion.section>
+        <ChevronRight size={20} className="shrink-0 self-center text-ink-soft" />
+      </motion.button>
 
       {/* Water + appointment */}
       <motion.div {...rise(4)} className="order-4 grid grid-cols-2 gap-3 @3xl:order-none">
-        <section className="rounded-[28px] bg-bg-soft p-4" aria-label="Water">
-          <div className="flex items-center justify-between">
-            <IconCircle tone="blue" size={32}><Droplets size={16} /></IconCircle>
-            <button onClick={() => addWater(250)} className="press flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-[12.5px] font-semibold" aria-label="Add a glass of water">
-              <Plus size={14} /> Glass
+        <section className="flex flex-col rounded-[28px] bg-bg-soft p-4" aria-label="Water">
+          <button onClick={() => nav.open({ name: "water" })} className="press text-left" aria-label="Water: open tracker">
+            <div className="flex items-center gap-2">
+              <IconCircle tone="blue" size={32}><Droplets size={16} /></IconCircle>
+              <span className="flex-1 text-[13.5px] font-semibold">Water</span>
+              <ChevronRight size={18} className="text-ink-soft" />
+            </div>
+            <p className="mt-3 font-display text-[22px] leading-none font-semibold">{(water / 1000).toFixed(1)} <span className="text-[13px] font-medium text-ink-soft">/ {goal / 1000} L</span></p>
+            <div className="mt-2.5"><Progress value={water / goal} label="Water today" /></div>
+          </button>
+          <div className="mt-3 flex items-center gap-2">
+            <button onClick={() => removeLastWater()} disabled={water <= 0} className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white disabled:opacity-40" aria-label="Remove a glass of water">
+              <Minus size={16} />
+            </button>
+            <button onClick={() => addWater(250)} className="press flex h-9 flex-1 items-center justify-center gap-1 rounded-full bg-white text-[13px] font-semibold" aria-label="Add a glass of water">
+              <Plus size={15} /> Glass
             </button>
           </div>
-          <p className="mt-3 font-display text-[22px] font-semibold">{(water / 1000).toFixed(1)} <span className="text-[13px] font-medium text-ink-soft">/ {goal / 1000} L</span></p>
-          <div className="mt-2"><Progress value={water / goal} label="Water today" /></div>
         </section>
-        <button onClick={() => (nextAppt ? nav.open({ name: "appointment", id: nextAppt.id! }) : nav.setTab("calendar"))} className="press rounded-[28px] bg-bg-soft p-4 text-left" aria-label="Next appointment">
-          <IconCircle tone="orange" size={32}><CalendarDays size={16} /></IconCircle>
+        <button onClick={() => (nextAppt ? nav.open({ name: "appointment", id: nextAppt.id! }) : nav.setTab("calendar"))} className="press flex flex-col items-stretch justify-start rounded-[28px] bg-bg-soft p-4 text-left" aria-label="Next appointment">
+          <div className="flex items-center gap-2">
+            <IconCircle tone="orange" size={32}><CalendarDays size={16} /></IconCircle>
+            <span className="flex-1 text-[13.5px] font-semibold">Next visit</span>
+            <ChevronRight size={18} className="text-ink-soft" />
+          </div>
           {nextAppt ? (
             <>
               <p className="mt-3 text-[12.5px] font-semibold text-orange-ink">{relDay(nextAppt.at)} · {fmtTime(nextAppt.at)}</p>

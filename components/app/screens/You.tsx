@@ -15,7 +15,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Field, Input } from "@/components/ui/Field";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { SourceBadge } from "@/components/ui/SourceBadge";
-import { MayaAvatar } from "@/components/art/Avatar";
+import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import { ScreenHeader } from "../ScreenHeader";
 import { Sheet } from "../Sheet";
 import type { Nav } from "../nav";
@@ -68,7 +68,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
       <ScreenHeader title="You" />
       <div className="space-y-5 px-4">
         <button onClick={() => setEditProfile(true)} className="press flex w-full items-center gap-4 rounded-[28px] bg-bg-soft p-4 text-left">
-          {profile.isDemo ? <MayaAvatar size={56} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-butter font-display text-[22px] font-semibold">{profile.name.charAt(0)}</span>}
+          {profile.isDemo ? <MayaAvatar size={56} /> : <InitialAvatar name={profile.name} size={56} />}
           <div className="flex-1">
             <p className="font-display text-[20px] font-semibold">{profile.name}{profile.isDemo && <span className="ml-2 align-middle text-[12px] font-medium text-ink-soft">demo patient</span>}</p>
             <p className="text-[13px] text-ink-soft">

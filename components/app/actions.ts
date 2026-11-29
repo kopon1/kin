@@ -22,3 +22,10 @@ export async function undoDose(slot: DoseSlot) {
 export async function addWater(ml = 250) {
   await db.logs.add({ type: "water", at: Date.now(), value: ml, source: "manual" });
 }
+
+/** Undo the most recent drink logged today. */
+export async function removeLastWater() {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const last = (await db.logs.where("at").aboveOrEqual(today).filter((l) => l.type === "water").sortBy("at")).pop();
+  if (last?.id != null) await db.logs.delete(last.id);
+}
