@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Clock, FileText, MapPin, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, FileText, MapPin, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { prepAppointment } from "@/lib/assistant";
 import { DAY, atTime, dayKey, fmtTime, relDay, startOfDay } from "@/lib/time";
@@ -145,20 +145,21 @@ function ApptRow({ a, onOpen }: { a: Appointment; onOpen: () => void }) {
   );
 }
 
-function AddAppointment({ open, day, onClose }: { open: boolean; day: number; onClose: () => void }) {
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<Appointment["kind"]>("doctor");
-  const [date, setDate] = useState(dayKey(day));
-  const [time, setTime] = useState("10:00");
-  const [location, setLocation] = useState("");
-  const [notes, setNotes] = useState("");
+function AddAppointment({ open, day, onClose, edit }: { open: boolean; day: number; onClose: () => void; edit?: Appointment }) {
+  const hhmm = (t: number) => `${String(new Date(t).getHours()).padStart(2, "0")}:${String(new Date(t).getMinutes()).padStart(2, "0")}`;
+  const [title, setTitle] = useState(edit?.title ?? "");
+  const [kind, setKind] = useState<Appointment["kind"]>(edit?.kind ?? "doctor");
+  const [date, setDate] = useState(dayKey(edit?.at ?? day));
+  const [time, setTime] = useState(edit ? hhmm(edit.at) : "10:00");
+  const [location, setLocation] = useState(edit?.location ?? "");
+  const [notes, setNotes] = useState(edit?.notes ?? "");
   const [lastDay, setLastDay] = useState(day);
-  if (day !== lastDay) {
+  if (!edit && day !== lastDay) {
     setLastDay(day);
     setDate(dayKey(day));
   }
   return (
-    <Sheet open={open} onClose={onClose} title="New appointment">
+    <Sheet open={open} onClose={onClose} title={edit ? "Edit appointment" : "New appointment"}>
       <div className="space-y-4">
         <Field label="Title">{(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dr. Okafor check-up" />}</Field>
         <Field label="Type">
@@ -178,10 +179,14 @@ function AddAppointment({ open, day, onClose }: { open: boolean; day: number; on
           className="w-full"
           disabled={!title.trim()}
           onClick={async () => {
-            await db.appointments.add({ title: title.trim(), kind, at: atTime(new Date(date + "T12:00").getTime(), time), location: location || undefined, notes: notes || undefined });
-            setTitle("");
-            setNotes("");
-            setLocation("");
+            const data = { title: title.trim(), kind, at: atTime(new Date(date + "T12:00").getTime(), time), location: location || undefined, notes: notes || undefined };
+            if (edit?.id != null) await db.appointments.update(edit.id, data);
+            else {
+              await db.appointments.add(data);
+              setTitle("");
+              setNotes("");
+              setLocation("");
+            }
             onClose();
           }}
         >
@@ -196,6 +201,7 @@ export function AppointmentDetail({ id, onBack, nav }: { id: number; onBack: () 
   const a = useLiveQuery(() => db.appointments.get(id), [id]);
   const [prep, setPrep] = useState<{ text: string; source: Source } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
   if (!a) return <ScreenHeader title="Appointment" onBack={onBack} />;
   return (
     <div className="pb-10">
@@ -241,17 +247,24 @@ export function AppointmentDetail({ id, onBack, nav }: { id: number; onBack: () 
         <Button variant="soft" className="w-full" icon={<FileText size={16} />} onClick={() => nav.open({ name: "summary" })}>
           Doctor-visit summary
         </Button>
-        <Button
-          variant="ghost"
-          className="w-full text-orange-ink"
-          icon={<Trash2 size={16} />}
-          onClick={async () => {
-            await db.appointments.delete(id);
-            onBack();
-          }}
-        >
-          Delete appointment
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="soft" className="w-full" icon={<Pencil size={16} />} onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full text-orange-ink"
+            icon={<Trash2 size={16} />}
+            onClick={async () => {
+              if (!confirm("Delete this appointment?")) return;
+              await db.appointments.delete(id);
+              onBack();
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+        {a && editing && <AddAppointment open={editing} day={a.at} edit={a} onClose={() => setEditing(false)} />}
       </div>
     </div>
   );

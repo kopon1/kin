@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useProfile } from "@/lib/hooks";
 import { DAY, fmtTime, relDay } from "@/lib/time";
 import type { LogEntry } from "@/lib/types";
 import { glucoseStatsFrom } from "@/lib/stats";
-import { band, bandLabel, bandTone, fromMgdl, unitLabel } from "@/lib/units";
+import { band, bandLabel, bandTone, fromMgdl, toMgdl, unitLabel } from "@/lib/units";
 import { Chip } from "@/components/ui/Chip";
 import { ScreenHeader } from "../ScreenHeader";
 import { QuickAdd } from "./Log";
@@ -30,6 +30,7 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const s = glucoseStatsFrom(logs, lo, hi);
   const prev = glucoseStatsFrom(all.filter((l) => l.at < since), lo, hi);
   const [hover, setHover] = useState<number | null>(null);
+  const [editId, setEditId] = useState<number | null>(null);
 
   const byCtx = useMemo(() => {
     const m = new Map<string, number[]>();
@@ -215,13 +216,45 @@ export function Glucose({ onBack }: { onBack: () => void }) {
                   {items.map((l) => {
                     const b = band(l.value!, lo, hi);
                     return (
-                      <li key={l.id} className="flex items-center gap-3 border-b border-white px-4 py-3 last:border-0">
+                      <li key={l.id} className="group flex items-center gap-3 border-b border-white px-4 py-3 last:border-0">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[b] }} />
                         <span className="w-[64px] text-[13px] text-ink-soft tabular-nums">{fmtTime(l.at)}</span>
+                        {editId === l.id ? (
+                          <input
+                            autoFocus
+                            type="number"
+                            inputMode="decimal"
+                            defaultValue={fromMgdl(l.value!, units)}
+                            onBlur={async (e) => {
+                              const mg = toMgdl(parseFloat(e.target.value), units);
+                              if (isFinite(mg) && mg >= 20 && mg <= 700) await db.logs.update(l.id!, { value: mg });
+                              setEditId(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                              if (e.key === "Escape") setEditId(null);
+                            }}
+                            className="h-8 w-20 rounded-[10px] bg-white px-2 font-display text-[17px] font-semibold ring-1 ring-ink/15"
+                            aria-label="Edit reading"
+                          />
+                        ) : (
                         <span className="font-display text-[18px] font-semibold tabular-nums">{fromMgdl(l.value!, units)}</span>
+                        )}
                         <span className="text-[12.5px] text-ink-soft">{unitLabel(units)}</span>
                         <span className="min-w-0 flex-1 truncate text-right text-[13px] text-ink-soft">{l.context && l.context !== "random" ? CTX_LABEL[l.context] : ""}</span>
                         <Chip tone={bandTone[b]} className="hidden h-7 text-[12px] @md:inline-flex">{bandLabel[b]}</Chip>
+                        <span className="flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                          <button aria-label="Edit reading" onClick={() => setEditId(l.id!)} className="press flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-white hover:text-ink"><Pencil size={14} /></button>
+                          <button
+                            aria-label="Delete reading"
+                            onClick={async () => {
+                              if (confirm(`Delete the ${fromMgdl(l.value!, units)} reading from ${relDay(l.at)} ${fmtTime(l.at)}?`)) await db.logs.delete(l.id!);
+                            }}
+                            className="press flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-white hover:text-orange-ink"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </span>
                       </li>
                     );
                   })}

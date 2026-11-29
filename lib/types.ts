@@ -157,6 +157,8 @@ export interface Settings {
   chatSince?: number;
   /** Start times of earlier chats (each "New chat" pushes the previous start). */
   chatStarts?: number[];
+  /** custom chat names, by chat id */
+  chatTitles?: Record<string, string>;
   /** the chat currently open (lib/chat.ts) */
   activeThread?: number;
   /** Day the demo data was last aligned to (the demo rolls forward so it always ends today). */

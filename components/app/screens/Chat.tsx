@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, History, SquarePen } from "lucide-react";
+import { ArrowUp, Check, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
 import { db, patchSettings } from "@/lib/db";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
 import { aiAvailability, noDashes } from "@/lib/ai";
@@ -18,7 +18,7 @@ import { ChatMenu } from "../ChatMenu";
 import { QuickAdd } from "./Log";
 import { kinReact } from "@/lib/kinBus";
 import { aiSuggestions, contextualSuggestions, isLogSuggestion, pickDistinct } from "@/lib/suggest";
-import { activeThread, legacyBounds, openChat, startNewChat, threadOf } from "@/lib/chat";
+import { activeThread, deleteChat, deleteMessage, legacyBounds, openChat, renameChat, rewindTo, startNewChat, threadOf } from "@/lib/chat";
 import { buildContext } from "@/lib/context";
 import type { Nav } from "../nav";
 
@@ -29,6 +29,15 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   const bounds = legacyBounds(settingsQ);
   const active = activeThread(settingsQ);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const [renameVal, setRenameVal] = useState("");
+  useEffect(() => {
+    if (menuFor == null) return;
+    const close = (e: PointerEvent) => !(e.target as HTMLElement).closest(".group\\/row") && setMenuFor(null);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menuFor]);
   const allMsgs = useLiveQuery(() => db.messages.orderBy("at").toArray(), [], [] as Message[]);
   const messages = allMsgs.filter((m) => threadOf(m, bounds) === active);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -130,7 +139,8 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   const threads = [...byThread.entries()]
     .map(([id, ms]) => {
       const firstUser = ms.find((m) => m.role === "user");
-      return { id, count: ms.length, title: (firstUser?.text ?? (ms.length ? ms[0].text : "New chat")).slice(0, 60), at: ms[ms.length - 1]?.at ?? id };
+      const custom = settingsQ?.chatTitles?.[String(id)];
+      return { id, count: ms.length, title: custom || (firstUser?.text ?? (ms.length ? ms[0].text : "New chat")).slice(0, 60), at: ms[ms.length - 1]?.at ?? id };
     })
     .sort((x, y) => (x.count === 0 ? -1 : y.count === 0 ? 1 : y.at - x.at));
 
@@ -146,8 +156,32 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       <ul className="flex-1 space-y-1 overflow-y-auto px-2 pb-2">
         {threads.map((t) => {
           const on = t.id === active;
+          if (renaming === t.id)
+            return (
+              <li key={t.id} className="px-1 py-1">
+                <input
+                  autoFocus
+                  value={renameVal}
+                  onChange={(e) => setRenameVal(e.target.value)}
+                  onBlur={async () => {
+                    if (renameVal.trim()) await renameChat(t.id, renameVal);
+                    setRenaming(null);
+                  }}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (renameVal.trim()) await renameChat(t.id, renameVal);
+                      setRenaming(null);
+                    }
+                    if (e.key === "Escape") setRenaming(null);
+                  }}
+                  className="h-10 w-full rounded-[12px] bg-white px-3 text-[14px] font-medium ring-1 ring-ink/15"
+                  aria-label="Chat name"
+                />
+              </li>
+            );
           return (
-            <li key={t.id}>
+            <li key={t.id} className="group/row relative">
               <button
                 onClick={async () => {
                   if (!on) await openChat(t.id);
@@ -155,13 +189,55 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
                   focusInput();
                 }}
                 aria-current={on ? "true" : undefined}
-                className={cn("flex w-full flex-col items-start rounded-[14px] px-3 py-2.5 text-left transition-colors soft-focus", on ? "bg-[#e5f2ff]" : "hover:bg-bg-soft")}
+                className={cn("flex w-full flex-col items-start rounded-[14px] py-2.5 pr-10 pl-3 text-left transition-colors soft-focus", on ? "bg-[#e5f2ff]" : "hover:bg-bg-soft")}
               >
-                <span className="flex w-full items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{t.title}</span>
-                </span>
+                <span className="w-full truncate text-[14px] font-medium">{t.title}</span>
                 <span className="text-[12px] text-ink-soft">{t.count ? `${relDay(t.at)} · ${t.count} message${t.count === 1 ? "" : "s"}` : "Start typing below"}</span>
               </button>
+              {t.count > 0 && (
+                <button
+                  aria-label={`Options for ${t.title}`}
+                  onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}
+                  className={cn(
+                    "press absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft transition-opacity hover:bg-white",
+                    menuFor === t.id ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100",
+                  )}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+              )}
+              <AnimatePresence>
+                {menuFor === t.id && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    transition={{ duration: 0.14 }}
+                    style={{ transformOrigin: "top right" }}
+                    className="absolute top-[calc(100%-6px)] right-2 z-10 w-40 rounded-[14px] border border-line bg-white p-1 shadow-[0_12px_30px_-12px_rgba(0,0,0,0.3)]"
+                  >
+                    <button
+                      onClick={() => {
+                        setMenuFor(null);
+                        setRenameVal(t.title);
+                        setRenaming(t.id);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] hover:bg-bg-soft"
+                    >
+                      <Pencil size={14} /> Rename
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setMenuFor(null);
+                        if (confirm(`Delete "${t.title}"? Kin keeps the memories it learned from it.`)) await deleteChat(t.id);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] text-orange-ink hover:bg-[#fff1e6]"
+                    >
+                      <Trash2 size={14} /> Delete chat
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
           );
         })}
@@ -226,7 +302,18 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         {rows.map(({ m, chips, showDay }) => (
           <div key={m.id}>
             {showDay && <p className="my-2 text-center text-[12px] font-medium text-ink-soft">{relDay(m.at)}</p>}
-            <Bubble m={m} />
+            <Bubble
+              m={m}
+              busy={!!busy}
+              onDelete={async (x) => {
+                if (x.role === "user" && !confirm("Delete this message and Kin's reply?")) return;
+                await deleteMessage(x);
+              }}
+              onEdit={async (x, text) => {
+                await rewindTo(x);
+                send(text);
+              }}
+            />
             {chips && chips.length > 0 && (
               <motion.div
                 className="mt-1.5 flex flex-wrap justify-end gap-1.5"
@@ -349,35 +436,105 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   );
 }
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, onEdit, onDelete, busy }: { m: Message; onEdit: (m: Message, text: string) => void; onDelete: (m: Message) => void; busy: boolean }) {
   const user = m.role === "user";
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState(m.text);
+  const [copied, setCopied] = useState(false);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (editing) {
+      ta.current?.focus();
+      ta.current?.setSelectionRange(val.length, val.length);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+  const act = "press flex h-7 w-7 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-bg-soft hover:text-ink";
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
-      className={cn("flex items-start gap-2.5", user && "justify-end")}
+      className={cn("group flex items-start gap-2.5", user && "justify-end")}
     >
       {!user && (
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5f2ff]">
           <KinMark size={17} happy={m.proactive} />
         </span>
       )}
-      <div className={cn("max-w-[80%]", user && "items-end")}>
-        <div
-          className={cn(
-            "rounded-[20px] px-4 py-2.5 text-[15.5px] leading-[1.45] whitespace-pre-wrap",
-            user ? "rounded-tr-[6px] bg-btn text-white" : "rounded-tl-[6px] bg-bg-soft text-ink",
-          )}
-        >
-          {m.proactive && <span className="mb-0.5 block text-[12px] font-semibold text-blue-ink">Kin spoke first</span>}
-          {user ? m.text : noDashes(m.text)}
-        </div>
+      <div className={cn("flex max-w-[80%] flex-col", user && "items-end", editing && "w-full max-w-[600px]")}>
+        {editing ? (
+          <div className="w-full rounded-[20px] bg-bg-soft p-3 ring-1 ring-ink/10">
+            <textarea
+              ref={ta}
+              value={val}
+              rows={Math.min(6, Math.max(2, Math.ceil(val.length / 60)))}
+              onChange={(e) => setVal(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setEditing(false);
+                if (e.key === "Enter" && !e.shiftKey && val.trim()) {
+                  e.preventDefault();
+                  setEditing(false);
+                  onEdit(m, val.trim());
+                }
+              }}
+              className="w-full resize-none bg-transparent text-[15.5px] leading-[1.45] outline-none"
+              aria-label="Edit message"
+            />
+            <div className="mt-2 flex justify-end gap-2">
+              <button onClick={() => { setEditing(false); setVal(m.text); }} className="press h-8 rounded-full bg-white px-3.5 text-[13px] font-semibold">Cancel</button>
+              <button
+                disabled={!val.trim() || busy}
+                onClick={() => {
+                  setEditing(false);
+                  onEdit(m, val.trim());
+                }}
+                className="press h-8 rounded-full bg-btn px-3.5 text-[13px] font-semibold text-white disabled:opacity-40"
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "rounded-[20px] px-4 py-2.5 text-[15.5px] leading-[1.45] whitespace-pre-wrap",
+              user ? "rounded-tr-[6px] bg-btn text-white" : "rounded-tl-[6px] bg-bg-soft text-ink",
+            )}
+          >
+            {m.proactive && <span className="mb-0.5 block text-[12px] font-semibold text-blue-ink">Kin spoke first</span>}
+            {user ? m.text : noDashes(m.text)}
+          </div>
+        )}
         {!user && m.safety && <SafetyCard alert={m.safety === "low" ? LOW_ALERT : urgentAlert("")} className="mt-2" />}
-        <div className={cn("mt-1 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft", user && "justify-end")}>
-          {!user && m.source && <SourceBadge source={m.source} ms={m.ms} />}
-          <span>{fmtTime(m.at)}</span>
-        </div>
+        {!editing && (
+          <div className={cn("mt-1 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft", user && "flex-row-reverse")}>
+            {!user && m.source && <SourceBadge source={m.source} ms={m.ms} />}
+            <span>{fmtTime(m.at)}</span>
+            {/* actions: on hover with a mouse, always visible on touch screens */}
+            <span className={cn("flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100", user && "flex-row-reverse")}>
+              <button
+                aria-label="Copy message"
+                className={act}
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(user ? m.text : noDashes(m.text));
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1200);
+                }}
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+              </button>
+              {user && (
+                <button aria-label="Edit message" className={act} disabled={busy} onClick={() => { setVal(m.text); setEditing(true); }}>
+                  <Pencil size={13} />
+                </button>
+              )}
+              <button aria-label="Delete message" className={cn(act, "hover:text-orange-ink")} disabled={busy} onClick={() => onDelete(m)}>
+                <Trash2 size={13} />
+              </button>
+            </span>
+          </div>
+        )}
       </div>
     </motion.div>
   );

@@ -69,6 +69,7 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
   const [plantColor, setPlantColor] = useState<string | null>(null);
   const [planted, setPlanted] = useState<{ x: number; y: number; c: string; at: number }[]>([]);
   const [tip, setTip] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number; cw: number; ch: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const islandPath = useRef<SVGPathElement>(null);
   const wander = useRef<Partial<Record<Who, gsap.core.Timeline>>>({});
@@ -283,6 +284,13 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
 
   const tap = (who: Who) => {
     setTip(null);
+    // anchor the card to where the friend is standing right now
+    const wrap = root.current?.querySelector<HTMLElement>(`[data-who="${who}"]`);
+    const host = wrap?.parentElement;
+    if (wrap && host) {
+      const r = wrap.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      setAnchor({ x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height, cw: hr.width, ch: hr.height });
+    }
     setOpen(who);
     const bob = root.current?.querySelector(`[data-who="${who}"] .w-hop`);
     if (bob)
@@ -296,6 +304,7 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
 
   const plant = (e: React.MouseEvent<SVGSVGElement>) => {
     setTip(null);
+    if (!plantColor) setOpen(null);
     if (!plantColor || !islandPath.current) return;
     const svg = e.currentTarget;
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
@@ -508,18 +517,32 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
             </Friend>
 
             <AnimatePresence>
-              {open && (
+              {open && anchor && (() => {
+                const cw = Math.min(320, anchor.cw - 24);
+                const cx = anchor.x + anchor.w / 2;
+                const above = anchor.y > 175;
+                const left = Math.min(anchor.cw - cw - 12, Math.max(12, cx - cw / 2));
+                const arrow = Math.min(cw - 24, Math.max(24, cx - left));
+                return (
                 <motion.div
                   key={open}
-                  initial={{ y: 16, opacity: 0, scale: 0.97 }}
+                  initial={{ y: above ? 10 : -10, opacity: 0, scale: 0.94 }}
                   animate={{ y: 0, opacity: 1, scale: 1 }}
-                  exit={{ y: 10, opacity: 0 }}
-                  transition={{ type: "spring", damping: 26, stiffness: 360 }}
-                  className="absolute inset-x-3 bottom-3 z-30 rounded-[22px] bg-white/95 p-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.35)] backdrop-blur @lg:top-12 @lg:right-auto @lg:bottom-auto @lg:left-4 @lg:w-[330px]"
+                  exit={{ y: above ? 6 : -6, opacity: 0, scale: 0.97 }}
+                  transition={{ type: "spring", damping: 26, stiffness: 380 }}
+                  style={{
+                    left,
+                    width: cw,
+                    top: above ? anchor.y - 8 : anchor.y + anchor.h + 8,
+                    translateY: above ? "-100%" : "0%",
+                    transformOrigin: `${arrow}px ${above ? "100%" : "0%"}`,
+                  }}
+                  className="absolute z-30 rounded-[22px] bg-white p-4 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.4)]"
                   role="dialog"
                   aria-label={S[open].title}
                 >
-                  <div className="flex items-start gap-3">
+                  <span className={cn("absolute h-4 w-4 rotate-45 bg-white", above ? "-bottom-2" : "-top-2")} style={{ left: arrow - 8 }} />
+                  <div className="relative flex items-start gap-3">
                     <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", S[open].tone === "good" ? "bg-green" : S[open].tone === "warn" ? "bg-orange" : "bg-blue")} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-semibold text-ink-soft">{S[open].title}</p>
@@ -533,7 +556,8 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
                     ))}
                   </div>
                 </motion.div>
-              )}
+                );
+              })()}
             </AnimatePresence>
           </div>
         </div>
