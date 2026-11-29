@@ -1,0 +1,622 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/600.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/700.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/800.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/inter/500.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/inter/600.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#f6f4ef}
+body{font-family:"Plus Jakarta Sans",Inter,sans-serif;color:#2e2d2c;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden;background:#f6f4ef}
+.abs{position:absolute}
+.layer{position:absolute;inset:0}
+/* kinetic type */
+.kt{position:absolute;font-weight:800;letter-spacing:-.045em;line-height:1.02;white-space:nowrap}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.06em .02em .14em;margin:-.06em -.02em -.14em}
+.w>span{display:inline-block;will-change:transform}
+/* face */
+#face{position:absolute;overflow:hidden;z-index:20;will-change:left,top,width,height,border-radius}
+#face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;transform-origin:50% 28%}
+/* cards */
+.card{position:absolute;background:#fff;border-radius:26px;box-shadow:0 30px 80px -20px rgba(40,30,20,.28),0 2px 0 rgba(0,0,0,.03)}
+.shot{position:absolute;background:#fff center/cover no-repeat;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px -24px rgba(40,30,20,.35)}
+.pill{position:absolute;display:flex;align-items:center;gap:12px;padding:14px 24px;border-radius:999px;background:#fff;font:600 28px/1 "Plus Jakarta Sans";white-space:nowrap;box-shadow:0 18px 40px -14px rgba(40,30,20,.3)}
+.pill img{height:32px}
+.dot{width:12px;height:12px;border-radius:50%}
+.phone{position:absolute;border-radius:62px;background:#111;padding:14px;box-shadow:0 50px 100px -30px rgba(0,0,0,.45)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:49px;overflow:hidden;background:#fff center top/100% auto no-repeat}
+.phone .island{position:absolute;top:26px;left:50%;width:120px;height:34px;margin-left:-60px;background:#111;border-radius:20px;z-index:3}
+#caps{position:absolute;left:0;right:0;bottom:70px;height:90px;z-index:60;pointer-events:none}
+.chunk{position:absolute;bottom:0;transform:translateX(-50%);white-space:nowrap;font:800 54px/1.1 "Plus Jakarta Sans";letter-spacing:-.02em;color:#fff;
+  -webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.12),0 6px 24px rgba(0,0,0,.35)}
+.chunk.dark{color:#2e2d2c;text-shadow:0 0 18px #fff,0 0 2px #fff,0 0 30px #fff}
+.tag{font:600 22px/1 Inter;color:#6b6a67;letter-spacing:.02em}
+.mono{font-family:Inter}
+</style></head>
+<body><div id="stage">
+  <div id="bg" class="layer" style="background:#f6f4ef"></div>
+  <div id="wipe" class="abs" style="border-radius:50%;z-index:1;width:10px;height:10px;left:955px;top:535px;transform:scale(0)"></div>
+  <div id="behind" class="layer" style="z-index:10"></div>
+  <div id="face"><div id="faceFill" class="layer"></div><video id="fv" muted playsinline preload="auto" src="/video/build/cut2/face_alpha.webm"></video></div>
+  <div id="front" class="layer" style="z-index:30"></div>
+  <div id="top" class="layer" style="z-index:50"></div>
+  <div id="caps"></div>
+</div>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script>
+const W = 1920, H = 1080, A = "/video/build/cut2/";
+const $ = (h, parent = "front") => { const d = document.createElement("div"); d.innerHTML = h.trim(); const el = d.firstElementChild; document.getElementById(parent).appendChild(el); return el; };
+const tl = gsap.timeline({ paused: true });
+const cues = [];
+const sfx = (t, type, vol = 1) => cues.push({ t: +t.toFixed(3), type, vol });
+const EASE = "expo.inOut", POP = "back.out(1.7)", OUT = "expo.out";
+
+// ── kinetic text: words rise from below, click into place, exit upward ──
+function words(text, cls = "") { return text.split(" ").map((w) => `<span class="w ${cls}"><span>${w}</span></span>`).join(" "); }
+function kt(text, { x, y, size = 96, color = "#2e2d2c", parent = "front", align = "left", weight = 800 } = {}) {
+  const el = $(`<div class="kt" style="left:${x}px;top:${y}px;font-size:${size}px;color:${color};font-weight:${weight};${align === "center" ? "transform:translateX(-50%);text-align:center" : ""}">${words(text)}</div>`, parent);
+  gsap.set(el.querySelectorAll(".w>span"), { yPercent: 150 });
+  return el;
+}
+function inn(el, t, { stagger = 0.05, dur = 0.55, sound = "tick" } = {}) {
+  tl.to(el.querySelectorAll(".w>span"), { yPercent: 0, duration: dur, ease: POP, stagger }, t);
+  if (sound) sfx(t, sound, 0.7);
+  return el;
+}
+function outUp(el, t, { stagger = 0.03, dur = 0.38 } = {}) {
+  tl.to(el.querySelectorAll(".w>span"), { yPercent: -150, duration: dur, ease: "power3.in", stagger }, t);
+}
+function popIn(el, t, { from = 0, dur = 0.6, sound = "pop", vol = 0.8, y } = {}) {
+  if (y === undefined) tl.fromTo(el, { scale: from, opacity: 1 }, { scale: 1, duration: dur, ease: POP }, t);
+  else tl.fromTo(el, { scale: from, opacity: 1, y }, { scale: 1, y: 0, duration: dur, ease: POP }, t);
+  if (sound) sfx(t, sound, vol);
+}
+function popOut(el, t, dur = 0.3) { tl.to(el, { scale: 0, duration: dur, ease: "back.in(1.6)" }, t); }
+function riseIn(el, t, { dist = 140, dur = 0.7, sound = "whoosh", vol = 0.5 } = {}) {
+  tl.fromTo(el, { y: dist, opacity: 0 }, { y: 0, opacity: 1, duration: dur, ease: OUT }, t);
+  if (sound) sfx(t, sound, vol);
+}
+function exitUp(el, t, { dist = 160, dur = 0.5 } = {}) { tl.to(el, { y: -dist, opacity: 0, duration: dur, ease: "power3.in" }, t); }
+
+// ── the face box: every transition is this shape morphing ──
+const face = document.getElementById("face"), fv = document.getElementById("fv"), faceFill = document.getElementById("faceFill");
+gsap.set(face, { left: 1580, top: 70, width: 0, height: 0, borderRadius: "50%" });
+gsap.set(fv, { scale: 1.7 });
+function faceTo(t, s, { dur = 0.9, ease = EASE, sound = "whoosh", zoom, fill } = {}) {
+  const p = {};
+  for (const k of ["x", "y", "w", "h", "r"]) if (s[k] !== undefined) p[{ x: "left", y: "top", w: "width", h: "height", r: "borderRadius" }[k]] = typeof s[k] === "number" && k === "r" ? s[k] + "px" : s[k];
+  tl.to(face, { ...p, duration: dur, ease }, t);
+  if (zoom !== undefined) tl.to(fv, { scale: zoom, duration: dur, ease }, t);
+  if (fill !== undefined) tl.to(faceFill, { backgroundColor: fill, duration: dur * 0.6, ease: "power2.inOut" }, t);
+  if (sound) sfx(t, sound, 0.45);
+}
+const bg = document.getElementById("bg");
+const bgTo = (t, c, d = 0.6) => tl.to(bg, { backgroundColor: c, duration: d, ease: "power2.inOut" }, t);
+// circular wipe: a disc grows from a point and becomes the new background (no dissolves)
+function wipe(t, color, { x = 960, y = 540, dur = 0.8 } = {}) {
+  const el = $(`<div class="abs" style="left:${x - 50}px;top:${y - 50}px;width:100px;height:100px;border-radius:50%;background:${color};transform:scale(0)"></div>`, "behind");
+  el.style.zIndex = -1;
+  tl.to(el, { scale: 48, duration: dur, ease: "power3.inOut" }, t);
+  tl.set(bg, { backgroundColor: color }, t + dur);
+  tl.set(el, { display: "none" }, t + dur + 0.01);
+  sfx(t, "whoosh", 0.5);
+}
+const typeText = (el, text, t0, t1, sound = true) => {
+  const o = { n: 0 };
+  tl.to(o, { n: text.length, duration: t1 - t0, ease: "none", onUpdate: () => { el.textContent = text.slice(0, Math.round(o.n)); } }, t0);
+  if (sound) { const n = Math.max(3, Math.round((t1 - t0) * 11)); for (let i = 0; i < n; i++) sfx(t0 + (i * (t1 - t0)) / n + (i % 3) * 0.013, "key", 0.55 + (i % 4) * 0.08); }
+};
+const hide = (el, t) => tl.set(el, { display: "none" }, t);
+const show = (el, t) => tl.set(el, { display: "" }, t);
+const phone = (x, y, w, h, img, parent = "front") => $(`<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="scr" style="background-image:url(${img})"><div class="island"></div></div></div>`, parent);
+const gemini = `<svg width="30" height="30" viewBox="0 0 24 24"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8ef7"/><stop offset=".6" stop-color="#9b72f0"/><stop offset="1" stop-color="#e86a9a"/></linearGradient></defs><path fill="url(#gg)" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0z"/></svg>`;
+const flame = `<img src="${A}assets/firebase-flame.png">`;
+const check = (c = "#17703c") => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+
+/* ═══════════ 1 · HOOK  0 – 6.3 ═══════════ */
+{
+  const l1 = kt("If you live with diabetes,", { x: 150, y: 400, size: 110 });
+  inn(l1, 0.05);
+  outUp(l1, 1.45);
+  const l2 = kt("you see your doctor", { x: 150, y: 400, size: 110 });
+  inn(l2, 1.55);
+  outUp(l2, 2.5);
+  const l3 = kt("a few hours a year.", { x: 150, y: 370, size: 150 });
+  inn(l3, 2.6, { sound: "thud" });
+  // face circle pops in top-right
+  tl.set(face, { left: 1500, top: 110, width: 0, height: 0 }, 0);
+  tl.set(faceFill, { backgroundColor: "#dcecff" }, 0);
+  tl.to(face, { left: 1480, top: 40, width: 300, height: 300, duration: 0.7, ease: POP }, 1.1);
+  sfx(1.1, "pop", 0.8);
+  // the year bar: a sliver for the doctor, the rest is you
+  const bar = $(`<div class="abs" style="left:150px;top:640px;width:1620px;height:110px">
+    <div id="b1" class="abs" style="left:0;top:0;height:110px;width:18px;border-radius:14px;background:#4dacff"></div>
+    <div id="b2" class="abs" style="left:30px;top:0;height:110px;width:0;border-radius:14px;background:#ff5a1f"></div>
+    <div class="abs tag" id="b1t" style="left:0;top:132px;font-size:26px">with your doctor</div>
+    <div class="abs" id="b2t" style="right:0;top:128px;font:800 44px/1 'Plus Jakarta Sans';color:#ad3306"><span id="cnt">0</span> hours on your own</div></div>`);
+  gsap.set(bar.querySelectorAll("#b1,#b1t,#b2t"), { opacity: 0 });
+  tl.fromTo(bar.querySelector("#b1"), { scaleY: 0, opacity: 1 }, { scaleY: 1, duration: 0.4, ease: POP }, 3.2);
+  tl.to(bar.querySelector("#b1t"), { opacity: 1, duration: 0.2 }, 3.3);
+  sfx(3.2, "tick", 0.8);
+  tl.to(bar.querySelector("#b2"), { width: 1590, duration: 2.0, ease: "expo.out" }, 4.05);
+  tl.to(bar.querySelector("#b2t"), { opacity: 1, duration: 0.2 }, 4.1);
+  const o = { n: 0 }, cnt = bar.querySelector("#cnt");
+  tl.to(o, { n: 8700, duration: 1.9, ease: "expo.out", onUpdate: () => (cnt.textContent = Math.round(o.n).toLocaleString("en-US")) }, 4.05);
+  for (let i = 0; i < 16; i++) sfx(4.05 + Math.pow(i / 16, 2) * 1.8, "tick", 0.35);
+  outUp(l3, 5.9);
+  exitUp(bar, 5.95, { dist: 120 });
+  // circle swallows the frame
+  faceTo(6.15, { x: 0, y: 0, w: W, h: H, r: 0 }, { dur: 0.85, zoom: 1, fill: "rgba(239,235,228,0)" });
+  bgTo(6.6, "#efebe4", 0.1);
+}
+
+/* ═══════════ 2 · PROBLEM 6.3 – 11.9 ═══════════ */
+{
+  const clutter = [
+    [170, 150, -6, `<div class="card" style="position:relative;width:300px;padding:24px 26px;font:600 24px/1.7 Inter;color:#474645">☐ Log glucose<br>☐ Log meal<br>☐ Log dose<br>☐ Units?</div>`],
+    [1460, 140, 5, `<div class="card" style="position:relative;width:330px;padding:22px"><div class="tag" style="margin-bottom:12px">Spreadsheet.xlsx</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${Array(20).fill('<div style="height:18px;background:#eceae5;border-radius:4px"></div>').join("")}</div></div>`],
+    [300, 640, 4, `<div class="card" style="position:relative;width:210px;height:120px;display:flex;align-items:center;justify-content:center;gap:12px;font:800 40px 'Plus Jakarta Sans'">🔔<span style="background:#ff5a1f;color:#fff;border-radius:99px;padding:4px 14px;font-size:30px">99+</span></div>`],
+    [1440, 620, -4, `<div class="card" style="position:relative;width:340px;padding:24px;font:600 22px/1.5 Inter;color:#474645"><div class="tag">Form 3 of 7</div><div style="margin:12px 0 6px">Fasting glucose <span style="color:#ff5a1f">*</span></div><div style="height:44px;border:2px solid #ff5a1f;border-radius:12px"></div><div style="color:#ad3306;font-size:18px;margin-top:6px">Required field</div></div>`],
+    [90, 410, 3, `<div class="card" style="position:relative;width:260px;padding:20px 24px;font:700 26px/1.3 'Plus Jakarta Sans';color:#ad3306">Missed dose?<div class="tag" style="margin-top:6px">2 hours ago</div></div>`],
+    [1580, 400, -3, `<div class="card" style="position:relative;width:250px;padding:20px 24px;font:700 24px/1.3 'Plus Jakarta Sans'">mg/dL or mmol/L?</div>`],
+  ];
+  const els = clutter.map(([x, y, r, h], i) => {
+    const el = $(`<div class="abs" style="left:${x}px;top:${y}px;transform:rotate(${r}deg)">${h}</div>`, "behind");
+    gsap.set(el, { scale: 0 });
+    popIn(el, 6.9 + i * 0.42, { sound: "click", vol: 0.8 });
+    tl.to(el, { y: (i % 2 ? -1 : 1) * 18, duration: 4, ease: "sine.inOut" }, 7.2 + i * 0.4);
+    return el;
+  });
+  // on "form to fill in": everything collapses into one blue dot
+  tl.to(els, { left: 940, top: 520, scale: 0.02, rotate: 0, duration: 0.55, ease: "power4.in", stagger: 0.03 }, 10.85);
+  sfx(10.85, "swoosh", 0.6);
+  var dot = $(`<div class="abs" style="left:930px;top:510px;width:60px;height:60px;border-radius:50%;background:#4dacff;transform:scale(0);z-index:25"></div>`, "top");
+  tl.to(dot, { scale: 1, duration: 0.35, ease: POP }, 11.35);
+  sfx(11.4, "pop", 0.8);
+}
+
+/* ═══════════ 3 · MEET KIN 11.9 – 22.7 ═══════════ */
+{
+  faceTo(11.8, { x: 90, y: 690, w: 300, h: 300, r: 60 }, { dur: 0.9, zoom: 1.75, fill: "#dcecff" });
+  bgTo(11.9, "#fbfaf7", 0.5);
+  const dotEl = document.querySelector("#top > div:last-child");
+  tl.to(dotEl, { top: 150, duration: 0.6, ease: "power3.inOut" }, 11.9);
+  const a = kt("Someone who knows you,", { x: 960, y: 330, size: 104, align: "center" });
+  inn(a, 12.6);
+  const b = $(`<div class="kt" style="left:960px;top:470px;font-size:104px;transform:translateX(-50%);color:#b9b6b0">${words("not a spreadsheet.")}<div id="strike" class="abs" style="left:0;top:54%;height:10px;width:100%;background:#ff5a1f;border-radius:6px;transform-origin:left;transform:scaleX(0)"></div></div>`);
+  gsap.set(b.querySelectorAll(".w>span"), { yPercent: 150 });
+  inn(b, 15.1);
+  tl.to(b.querySelector("#strike"), { scaleX: 1, duration: 0.35, ease: "power3.out" }, 15.6);
+  sfx(15.6, "swoosh", 0.5);
+  outUp(a, 16.15); outUp(b, 16.2);
+  tl.to(b.querySelector("#strike"), { opacity: 0, duration: 0.15 }, 16.25);
+  // dot becomes Kin (squash & stretch)
+  const mark = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:860px;top:170px;width:200px;transform-origin:50% 100%">`);
+  gsap.set(mark, { scale: 0 });
+  tl.to(dotEl, { scale: 0, duration: 0.2 }, 16.3);
+  tl.fromTo(mark, { scaleX: 0.3, scaleY: 1.5, y: -120 }, { scaleX: 1, scaleY: 1, y: 0, duration: 0.7, ease: "elastic.out(1,.55)", immediateRender: false }, 16.35);
+  sfx(16.35, "boing", 0.9);
+  const name = kt("Kin", { x: 960, y: 420, size: 200, align: "center" });
+  inn(name, 16.75, { sound: "thud" });
+  const sub = kt("a diabetes companion that", { x: 960, y: 650, size: 48, align: "center", color: "#6b6a67", weight: 700 });
+  inn(sub, 17.4, { sound: null, stagger: 0.03 });
+  const pills = [["listens", "#4dacff", 18.95, 520], ["remembers you", "#9a72f0", 19.6, 830], ["runs on your device", "#45c37b", 20.9, 1240]].map(([t, c, at, x]) => {
+    const p = $(`<div class="pill" style="left:${x}px;top:760px;translate:-50% 0"><span class="dot" style="background:${c}"></span>${t}</div>`);
+    gsap.set(p, { scale: 0 });
+    popIn(p, at, { sound: "click" });
+    return p;
+  });
+  tl.to([mark, ...pills], { y: -200, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.03 }, 22.35);
+  outUp(name, 22.3); outUp(sub, 22.3);
+}
+
+/* ═══════════ 4 · ON-DEVICE 22.7 – 33.1 ═══════════ */
+{
+  faceTo(22.45, { x: 70, y: 80, w: 470, h: 920, r: 48 }, { dur: 0.9, zoom: 1.45, fill: "#e6f6ec" });
+  bgTo(22.6, "#f3f1ec", 0.4);
+  // the browser card: home with the On-device briefing
+  const win = $(`<div class="shot" style="left:600px;top:110px;width:1250px;height:683px;border-radius:26px;background-image:url(${A}shots/demo-home.png);background-size:cover;background-position:0 0"></div>`);
+  tl.fromTo(win, { x: 1400 }, { x: 0, duration: 0.9, ease: EASE }, 22.6);
+  // zoom into the briefing on "This briefing"
+  tl.to(win, { backgroundSize: "260%", backgroundPosition: "46% 30%", duration: 1.2, ease: EASE }, 24.75);
+  sfx(24.75, "whoosh", 0.4);
+  const badge = $(`<div class="pill" style="left:1490px;top:150px;background:#45c37b;color:#fff;font-size:34px">● On-device</div>`);
+  gsap.set(badge, { scale: 0 });
+  popIn(badge, 26.25, { sound: "click", vol: 1 });
+  const chips = [[`${gemini} Gemini Nano`, 26.3, 830], [`<span style="font-size:30px">🌐</span> in Chrome`, 28.3, 1180], [`${flame} Firebase AI Logic`, 29.15, 1490]].map(([h, at, x]) => {
+    const p = $(`<div class="pill" style="left:${x}px;top:850px;translate:-50% 0">${h}</div>`);
+    gsap.set(p, { scale: 0 });
+    popIn(p, at, { sound: "click" }); return p;
+  });
+  const lock = $(`<div class="pill" style="left:610px;top:150px;background:#2e2d2c;color:#fff">🔒 Nothing left this laptop</div>`);
+  gsap.set(lock, { scale: 0 });
+  popIn(lock, 30.4, { sound: "click" });
+  tl.to([badge, lock, ...chips], { y: -150, opacity: 0, duration: 0.4, ease: "power3.in", stagger: 0.03 }, 32.75);
+  // the window morphs into a phone (next scene)
+  tl.to(win, { left: 120, top: 70, width: 470, height: 940, borderRadius: 62, x: 0, backgroundSize: "100%", backgroundPosition: "50% 0%", duration: 0.85, ease: EASE }, 33.0);
+  tl.to(win, { opacity: 0, duration: 0.01 }, 33.85);
+  var win4 = win;
+}
+
+/* ═══════════ 5 · JUST TALK 33.1 – 43.8 ═══════════ */
+{
+  faceTo(32.95, { x: 430, y: 0, w: W - 430, h: H, r: 0 }, { dur: 0.9, zoom: 1.08, fill: "#ece8e1" });
+  const ph = phone(120, 70, 470, 940, `${A}shots/m-home.png`);
+  gsap.set(ph, { opacity: 0 });
+  tl.set(ph, { opacity: 1 }, 33.85);
+  const scr = ph.querySelector(".scr");
+  // the message composer types while he talks
+  const comp = $(`<div class="abs" style="left:30px;right:30px;bottom:40px;min-height:76px;border-radius:38px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:20px 26px;font:500 26px/1.35 Inter;color:#2e2d2c;z-index:4"><span id="tx"></span><span style="display:inline-block;width:3px;height:28px;background:#4dacff;vertical-align:middle;margin-left:2px"></span></div>`);
+  scr.appendChild(comp);
+  gsap.set(comp, { y: 160 });
+  tl.to(comp, { y: 0, duration: 0.5, ease: OUT }, 35.4);
+  typeText(comp.querySelector("#tx"), "Glucose 142 after breakfast, took my metformin", 36.1, 40.0);
+  tl.to(comp, { y: 160, duration: 0.3, ease: "power3.in" }, 40.25);
+  sfx(40.25, "send", 0.9);
+  // the real chat result slides up
+  const res = $(`<div class="abs" style="inset:0;background:#fff url(${A}shots/m-chat-log.png) center top/100% auto no-repeat;z-index:2"></div>`);
+  scr.appendChild(res);
+  gsap.set(res, { yPercent: 100 });
+  tl.to(res, { yPercent: 0, duration: 0.6, ease: EASE }, 40.3);
+  // what it saved, big, beside him
+  const c1 = $(`<div class="pill" style="left:1390px;top:330px;background:#e6f6ec;color:#17703c;font-size:27px">${check()} Logged: Glucose 142 mg/dL</div>`);
+  const c2 = $(`<div class="pill" style="left:1390px;top:415px;background:#e6f6ec;color:#17703c;font-size:27px">${check()} Logged: Metformin taken</div>`);
+  gsap.set([c1, c2], { scale: 0, transformOrigin: "left center" });
+  popIn(c1, 41.15, { sound: "ding" }); popIn(c2, 41.55, { sound: "ding" });
+  tl.to([c1, c2], { x: 0, y: -300, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.05 }, 43.55);
+  tl.to(ph, { x: -700, rotate: -8, duration: 0.6, ease: "power3.in" }, 43.5);
+}
+
+/* ═══════════ 6 · IT ACTS 43.8 – 54.7 ═══════════ */
+{
+  faceTo(43.55, { x: 90, y: 680, w: 320, h: 320, r: 160 }, { dur: 0.9, zoom: 1.75, fill: "#ffe6d6" });
+  bgTo(43.7, "#f6f4ef", 0.4);
+  const days = ["M", "T", "W", "T", "F", "S", "S"];
+  let grid = days.map((d) => `<div class="tag" style="text-align:center;font-size:20px">${d}</div>`).join("");
+  const start = 5; // Nov 1 2026 is a Sunday → offset 6 in Mon-first; adjust
+  for (let i = 0; i < 6; i++) grid += `<div></div>`;
+  for (let d = 1; d <= 30; d++) grid += `<div class="cd" data-d="${d}" style="height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font:600 24px Inter;color:${d === 29 ? "#fff" : "#474645"};background:${d === 29 ? "#2e2d2c" : "transparent"}">${d}</div>`;
+  const cal = $(`<div class="card" style="left:90px;top:50px;width:640px;padding:30px 32px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px"><div style="font:800 40px 'Plus Jakarta Sans';letter-spacing:-.03em">November 2026</div><div class="tag">Calendar</div></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px">${grid}</div></div>`);
+  tl.fromTo(cal, { y: 1250, rotate: 6 }, { y: 0, rotate: 0, duration: 0.85, ease: EASE }, 43.85);
+  sfx(43.85, "whoosh", 0.5);
+  const msg = $(`<div class="abs" style="left:830px;top:90px;max-width:900px;padding:26px 32px;border-radius:34px 34px 10px 34px;background:#2e2d2c;color:#fff;font:500 34px/1.35 Inter"><span id="mt"></span></div>`);
+  gsap.set(msg, { scale: 0, transformOrigin: "right bottom" });
+  popIn(msg, 46.8, { sound: "pop" });
+  typeText(msg.querySelector("#mt"), "I have a dentist appointment tomorrow at 10:30 with Dr. Jake", 46.85, 50.0);
+  const cell = cal.querySelector('[data-d="30"]');
+  tl.to(cell, { backgroundColor: "#ff5a1f", color: "#fff", scale: 1.18, duration: 0.3, ease: POP }, 50.35);
+  tl.to(cell, { scale: 1, duration: 0.3 }, 50.7);
+  sfx(50.35, "click", 1);
+  const ev = $(`<div class="card" style="left:830px;top:360px;width:640px;padding:28px 32px;border-left:12px solid #ff5a1f;border-radius:22px"><div class="tag" style="color:#ad3306">Mon, Nov 30 · 10:30 AM</div><div style="font:800 46px/1.15 'Plus Jakarta Sans';letter-spacing:-.03em;margin-top:8px">Dentist · Dr. Jake</div><div class="pill" style="position:relative;display:inline-flex;margin-top:18px;background:#fff1e6;color:#ad3306;font-size:22px;box-shadow:none;padding:10px 18px">📅 Added to calendar</div></div>`);
+  tl.fromTo(ev, { x: -500, y: -20, scale: 0.4, opacity: 0 }, { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.7, ease: EASE }, 50.55);
+  sfx(51.0, "thud", 0.8);
+  const mem = $(`<div class="pill" style="left:830px;top:660px;background:#f1ecff;color:#6539c2;font-size:32px">🧠 Remembered: Your dentist is Dr. Jake</div>`);
+  gsap.set(mem, { scale: 0, transformOrigin: "left center" });
+  popIn(mem, 52.6, { sound: "ding" });
+  tl.to([msg, ev, mem], { y: -260, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.04 }, 54.3);
+  tl.to(cal, { y: -1000, rotate: -4, duration: 0.55, ease: "power3.in" }, 54.35);
+}
+
+/* ═══════════ 7 · IT CAN SEE 54.7 – 65.2 ═══════════ */
+{
+  wipe(54.45, "#1d1c1b", { x: 1650, y: 260 });
+  faceTo(54.6, { x: 1520, y: 690, w: 320, h: 320, r: 160 }, { dur: 0.8, zoom: 1.75, fill: "#3a3836" });
+  const t1 = kt("Kin can see.", { x: 140, y: 120, size: 120, color: "#fff" });
+  inn(t1, 55.0, { sound: "thud" });
+  // shutter: an iris of white snaps shut and open
+  const flash = $(`<div class="abs" style="left:0;top:0;width:${W}px;height:${H}px;background:#fff;clip-path:circle(0% at 50% 50%);z-index:40"></div>`, "top");
+  tl.to(flash, { clipPath: "circle(80% at 50% 50%)", duration: 0.12, ease: "power2.in" }, 56.7);
+  tl.to(flash, { clipPath: "circle(0% at 50% 50%)", duration: 0.25, ease: "power2.out" }, 56.84);
+  sfx(56.7, "shutter", 1);
+  const lab = $(`<div class="abs" style="left:160px;top:330px;width:900px;height:520px;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.5)"><img src="${A}assets/label.png" style="width:900px;height:520px;display:block"><div id="beam" class="abs" style="left:0;right:0;top:-80px;height:80px;background:linear-gradient(transparent,rgba(126,196,255,.75),transparent)"></div></div>`);
+  tl.fromTo(lab, { y: 700, rotate: 8, opacity: 0 }, { y: 0, rotate: -3, opacity: 1, duration: 0.7, ease: EASE }, 56.85);
+  outUp(t1, 57.9);
+  const beam = lab.querySelector("#beam");
+  tl.to(beam, { top: 520, duration: 1.2, ease: "sine.inOut", repeat: 2, yoyo: true }, 58.3);
+  sfx(58.3, "scan", 0.6);
+  // highlights land as he names each part
+  const hl = [[86, 168, 692, 62, 59.0, "#4dacff"], [430, 168, 160, 62, 60.35, "#45c37b"], [86, 240, 640, 88, 61.1, "#ffd27a"]].map(([x, y, w, h, at, c]) => {
+    const e = $(`<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border:5px solid ${c};border-radius:12px;background:${c}22"></div>`);
+    lab.appendChild(e); gsap.set(e, { scale: 1.4, opacity: 0 });
+    tl.to(e, { scale: 1, opacity: 1, duration: 0.35, ease: POP }, at); sfx(at, "tick", 0.9); return e;
+  });
+  // what Gemini read, and the confirm step in the real app
+  const ph = phone(1120, 90, 420, 870, `${A}shots/m-scan-result.png`);
+  tl.fromTo(ph, { x: 900 }, { x: 0, duration: 0.8, ease: EASE }, 62.0);
+  sfx(62.0, "whoosh", 0.5);
+  const ask = $(`<div class="pill" style="left:160px;top:190px;background:#fff;font-size:32px">✋ Kin asks before it adds anything</div>`);
+  gsap.set(ask, { scale: 0, transformOrigin: "left center" });
+  popIn(ask, 62.45, { sound: "click" });
+  const cur = $(`<div class="abs" style="left:1700px;top:1000px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #2e2d2c;z-index:45"></div>`, "top");
+  gsap.set(cur, { opacity: 0 });
+  tl.to(cur, { opacity: 1, left: 1452, top: 618, duration: 0.6, ease: "power3.inOut" }, 63.0);
+  tl.to(cur, { scale: 0.75, duration: 0.1, yoyo: true, repeat: 1 }, 63.7);
+  sfx(63.7, "click", 1);
+  const done = $(`<div class="pill" style="left:1385px;top:600px;background:#e6f6ec;color:#17703c;font-size:24px;padding:12px 18px">${check()} Added</div>`);
+  gsap.set(done, { scale: 0 });
+  popIn(done, 63.8, { sound: "ding" });
+  tl.to([lab, ask], { y: -900, duration: 0.55, ease: "power3.in", stagger: 0.04 }, 64.85);
+  tl.to([ph, cur, done], { x: 900, duration: 0.55, ease: "power3.in" }, 64.85);
+}
+
+/* ═══════════ 8 · IT REMEMBERS 65.2 – 74.2 ═══════════ */
+{
+  wipe(64.95, "#fbfaf7", { x: 960, y: 540 });
+  faceTo(65.0, { x: 90, y: 360, w: 330, h: 330, r: 165 }, { dur: 0.85, zoom: 1.75, fill: "#f1ecff" });
+  const cx = 1130, cy = 540;
+  const rings = $(`<div class="abs" style="left:${cx - 380}px;top:${cy - 380}px;width:760px;height:760px"><div class="abs" style="inset:0;border:2px solid #e7e3dc;border-radius:50%"></div><div class="abs" style="inset:170px;border:2px solid #e7e3dc;border-radius:50%"></div></div>`);
+  gsap.set(rings, { scale: 0 });
+  tl.to(rings, { scale: 1, duration: 0.8, ease: OUT }, 65.3);
+  const core = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:${cx - 75}px;top:${cy - 92}px;width:150px">`);
+  gsap.set(core, { scale: 0 }); popIn(core, 65.35, { sound: "boing" });
+  const mems = [["🚶", "Walks after dinner", "#45c37b", 66.95, 0], ["🍚", "Rice spikes her afternoons", "#ffb020", 67.85, 60], ["🥣", "Likes oatmeal with berries", "#ffb020", 68.3, 120], ["🦷", "Dentist is Dr. Jake", "#e86a9a", 68.85, 180], ["📚", "Works as a school librarian", "#9a9690", 69.4, 240], ["💊", "Takes metformin with food", "#9a72f0", 69.9, 300]];
+  const orbit = { a: 0 };
+  const pills = mems.map(([e, t, c, at, ang]) => {
+    const p = $(`<div class="pill" style="left:0;top:0;font-size:26px;padding:12px 20px"><span>${e}</span>${t}</div>`);
+    p.dataset.ang = ang; gsap.set(p, { scale: 0 });
+    popIn(p, at, { sound: "pop", vol: 0.6 }); return p;
+  });
+  const place = () => pills.forEach((p, i) => {
+    const a = ((+p.dataset.ang + orbit.a) * Math.PI) / 180, r = i % 2 ? 380 : 300;
+    gsap.set(p, { x: cx + Math.cos(a) * r - p.offsetWidth / 2, y: cy + Math.sin(a) * r * 0.82 - 28 });
+  });
+  tl.to(orbit, { a: 40, duration: 9, ease: "none", onUpdate: place }, 65.2);
+  // "a brand new chat still knows me"
+  const nc = $(`<div class="pill" style="left:560px;top:90px;background:#2e2d2c;color:#fff;font-size:28px">＋ New chat · still knows you</div>`);
+  gsap.set(nc, { scale: 0, transformOrigin: "left center" }); popIn(nc, 70.3, { sound: "click" });
+  // "edit or delete any memory": a cursor removes one
+  const cur = $(`<div class="abs" style="left:1500px;top:1000px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid #2e2d2c;z-index:45"></div>`, "top");
+  gsap.set(cur, { opacity: 0 });
+  tl.to(cur, { opacity: 1, left: 1390, top: 760, duration: 0.55, ease: "power3.inOut" }, 72.1);
+  tl.call(() => {}, null, 72.1);
+  tl.to(cur, { scale: 0.7, duration: 0.1, yoyo: true, repeat: 1 }, 72.75);
+  sfx(72.75, "click", 1);
+  tl.to(pills[4], { scale: 0, duration: 0.25, ease: "back.in(2)" }, 72.85);
+  sfx(72.9, "pop", 0.7);
+  tl.to(cur, { opacity: 0, duration: 0.2 }, 73.3);
+  // orbit collapses into a line → next scene
+  tl.to([...pills, nc], { scale: 0, duration: 0.3, ease: "back.in(1.5)", stagger: 0.02 }, 73.8);
+  tl.to(rings, { scaleY: 0.004, scaleX: 1.6, duration: 0.45, ease: "power4.in" }, 73.85);
+  tl.to(core, { scale: 0, duration: 0.3 }, 73.85);
+  tl.to(rings, { opacity: 0, duration: 0.05 }, 74.3);
+}
+
+/* ═══════════ 9 · SAFETY 74.2 – 87.2 ═══════════ */
+{
+  faceTo(74.05, { x: 960, y: 540, w: 0, h: 0, r: 0 }, { dur: 0.5, ease: "power3.in", zoom: 1.75 });
+  const line = $(`<div class="abs" style="left:150px;top:536px;width:1620px;height:8px;border-radius:4px;background:#2e2d2c;transform-origin:center"></div>`);
+  gsap.set(line, { scaleX: 0 });
+  tl.to(line, { scaleX: 1, duration: 0.35, ease: "power3.out" }, 74.2);
+  tl.to(line, { top: 300, scaleX: 0.06, duration: 0.45, ease: "power3.inOut" }, 74.6);
+  tl.to(line, { scaleX: 0, duration: 0.2 }, 75.0);
+  const a = kt("When it matters most,", { x: 140, y: 170, size: 64, color: "#6b6a67", weight: 700 });
+  inn(a, 74.3, { stagger: 0.03 });
+  const b = kt("Kin doesn't improvise.", { x: 140, y: 250, size: 100 });
+  inn(b, 75.35, { sound: "thud", stagger: 0.07 });
+  const card = $(`<div class="shot" style="left:1240px;top:150px;width:560px;height:800px;background-image:url(${A}shots/m-safety.png);background-size:112%;background-position:40% 14%;border-radius:30px"></div>`);
+  tl.fromTo(card, { y: 1100 }, { y: 0, duration: 0.8, ease: EASE }, 76.6);
+  sfx(76.6, "whoosh", 0.5);
+  const tags = [["Fixed steps", 78.35, 470], ["Written in advance", 80.25, 590], ["Never generated by AI", 82.3, 710]].map(([t, at, y]) => {
+    const p = $(`<div class="pill" style="left:140px;top:${y}px;background:#fff1e6;color:#ad3306;font-size:34px">${check("#ad3306")} ${t}</div>`);
+    gsap.set(p, { scale: 1.6, opacity: 0 });
+    tl.to(p, { scale: 1, opacity: 1, duration: 0.28, ease: "power4.in" }, at);
+    sfx(at + 0.22, "stamp", 0.9); return p;
+  });
+  outUp(a, 83.5); outUp(b, 83.55);
+  tl.to(tags, { y: -200, opacity: 0, duration: 0.35, ease: "power3.in", stagger: 0.03 }, 83.55);
+  const n1 = kt("Never diagnoses.", { x: 140, y: 250, size: 100 });
+  const n2 = kt("Never changes a dose.", { x: 140, y: 390, size: 100 });
+  inn(n1, 83.95, { sound: "stamp" }); inn(n2, 85.55, { sound: "stamp" });
+  // he returns as a pill
+  faceTo(84.2, { x: 140, y: 640, w: 420, h: 280, r: 140 }, { dur: 0.7, ease: POP, zoom: 1.6, fill: "#fff1e6" });
+  tl.set(face, { left: 350, top: 780 }, 84.19);
+  outUp(n1, 86.9); outUp(n2, 86.95);
+  tl.to(card, { y: 800, duration: 0.5, ease: "power3.in" }, 86.9);
+}
+
+/* ═══════════ 10 · KIN'S WORLD 87.2 – 95.0 ═══════════ */
+{
+  // a flower-green disc grows from the pill and becomes the island
+  const disc = $(`<div class="abs" style="left:300px;top:730px;width:100px;height:100px;border-radius:50%;background:#bfe8c9;transform:scale(0);z-index:5"></div>`, "behind");
+  tl.to(disc, { scale: 50, duration: 0.85, ease: "power3.inOut" }, 87.0);
+  sfx(87.0, "whoosh", 0.5);
+  const isl = $(`<div class="abs" style="left:0;top:0;width:${W}px;height:${H}px;background:url(${A}shots/d-world.png) 50% 72%/235% auto no-repeat;z-index:6;clip-path:circle(0% at 350px 780px)"></div>`, "behind");
+  tl.to(isl, { clipPath: `circle(150% at 350px 780px)`, duration: 0.9, ease: "power3.inOut" }, 87.35);
+  tl.to(isl, { backgroundSize: "260% auto", duration: 7, ease: "none" }, 87.4);
+  faceTo(87.25, { x: 1500, y: 650, w: 330, h: 330, r: 165 }, { dur: 0.8, zoom: 1.75, fill: "#e6f6ec" });
+  tl.to(face, { boxShadow: "0 0 0 10px #fff", duration: 0.3 }, 87.9);
+  const t1 = $(`<div class="kt" style="left:90px;top:70px;font-size:80px;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.35)">${words("Daily care is hard.")}</div>`);
+  gsap.set(t1.querySelectorAll(".w>span"), { yPercent: 150 });
+  inn(t1, 87.6);
+  const t2 = $(`<div class="kt" style="left:90px;top:170px;font-size:80px;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.35)">${words("So we made it lighter.")}</div>`);
+  gsap.set(t2.querySelectorAll(".w>span"), { yPercent: 150 });
+  inn(t2, 88.4);
+  outUp(t1, 89.9); outUp(t2, 89.95);
+  const p = $(`<div class="pill" style="left:90px;top:90px;font-size:34px">🏝️ Your day, as a little island</div>`);
+  gsap.set(p, { scale: 0, transformOrigin: "left center" }); popIn(p, 90.4, { sound: "click" });
+  // flowers pop on "every healthy step grows a flower"
+  const spots = [[520, 520], [640, 640], [780, 470], [900, 600], [1040, 520], [700, 380], [1120, 660], [460, 700], [980, 420]];
+  spots.forEach(([x, y], i) => {
+    const f = $(`<div class="abs" style="left:${x}px;top:${y}px;font-size:64px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))">${["🌸", "🌼", "🌷"][i % 3]}</div>`, "front");
+    gsap.set(f, { scale: 0, transformOrigin: "50% 100%" });
+    const at = 92.75 + i * 0.17;
+    tl.to(f, { scale: 1, duration: 0.45, ease: "back.out(3)" }, at); sfx(at, "pop", 0.45);
+    tl.to(f, { scale: 0, duration: 0.25 }, 94.7 + i * 0.01);
+  });
+  tl.to(p, { scale: 0, duration: 0.25 }, 94.6);
+  var isl10 = isl, disc10 = disc;
+}
+
+/* ═══════════ 11 · READY FOR THE DOCTOR 95.0 – 106.5 ═══════════ */
+{
+  tl.to(isl10, { clipPath: "inset(18% 44% 18% 44% round 30px)", duration: 0.7, ease: EASE }, 94.85);
+  tl.set([isl10, disc10], { display: "none" }, 95.6);
+  bgTo(95.5, "#f3f1ec", 0.01);
+  tl.to(face, { boxShadow: "0 0 0 0 #fff", duration: 0.2 }, 95.0);
+  faceTo(95.0, { x: 1580, y: 60, w: 270, h: 270, r: 135 }, { dur: 0.7, zoom: 1.75, fill: "#fff3d6", sound: null });
+  const strips = [["#4dacff", null, 160, 150], ["#fff", "d-summary.png", 130, 330], ["#ffd27a", null, 190, 200], ["#fff", "demo-320.png", 120, 330], ["#45c37b", null, 170, 170], ["#fff", "d-calendar.png", 150, 300], ["#9a72f0", null, 200, 140]];
+  let x = 80;
+  tl.set(face, { zIndex: 35 }, 95.0);
+  tl.set(face, { zIndex: 20 }, 106.3);
+  const els = strips.map(([c, img, top, w], i) => {
+    const s = $(`<div class="abs" style="left:${x}px;top:${top}px;width:${w}px;height:${980 - top - (i % 2) * 60}px;border-radius:26px;overflow:hidden;background:${c} ${img ? `url(${A}shots/${img}) 50% 0/auto 100% no-repeat` : ""};box-shadow:0 30px 60px -20px rgba(40,30,20,.3)"></div>`);
+    x += w + 18;
+    tl.fromTo(s, { y: -1200 }, { y: 0, duration: 0.75, ease: "back.out(1.1)" }, 95.15 + i * 0.07);
+    sfx(95.5 + i * 0.07, "tick", 0.5);
+    return s;
+  });
+  const t1 = $(`<div class="pill" style="left:300px;top:60px;font-size:32px;background:#2e2d2c;color:#fff">📝 Questions from your own data</div>`);
+  gsap.set(t1, { scale: 0, transformOrigin: "left center" });
+  popIn(t1, 96.2, { sound: "click" });
+  tl.to(els[3], { scale: 1.06, duration: 0.4, ease: POP }, 96.2);
+  tl.to(els[3], { scale: 1, duration: 0.3 }, 98.6);
+  // summary strip expands to the full report; the others slide away
+  tl.to(els.filter((_, i) => i !== 1), { y: 1200, duration: 0.6, ease: "power3.in", stagger: 0.03 }, 99.05);
+  tl.to(els[1], { left: 380, top: 90, width: 1160, height: 920, backgroundSize: "100% auto", duration: 0.9, ease: EASE }, 99.25);
+  sfx(99.25, "whoosh", 0.5);
+  tl.to(t1, { scale: 0, duration: 0.2 }, 99.1);
+  const t2 = $(`<div class="pill" style="left:960px;top:40px;translate:-50% 0;font-size:32px">📄 One page for your care team</div>`);
+  gsap.set(t2, { scale: 0 });
+  popIn(t2, 100.5, { sound: "click" });
+  const cl = $(`<div class="pill" style="left:1280px;top:610px;font-size:30px;background:#e8f3ff;color:#1563b0">☁️ Gemini in the cloud ${gemini}</div>`);
+  gsap.set(cl, { scale: 0 }); popIn(cl, 103.3, { sound: "ding" });
+  const sdk = $(`<div class="pill" style="left:1280px;top:700px;font-size:26px">${flame} same SDK: Firebase AI Logic</div>`);
+  gsap.set(sdk, { scale: 0 }); popIn(sdk, 105.3, { sound: "click" });
+  tl.to([t2, cl, sdk], { scale: 0, duration: 0.25, stagger: 0.02 }, 106.2);
+  // the report shrinks into the "device" box of the diagram
+  tl.to(els[1], { left: 210, top: 330, width: 500, height: 360, backgroundSize: "120% auto", borderRadius: 34, duration: 0.75, ease: EASE }, 106.3);
+  tl.set(els[1], { display: "none" }, 107.02);
+}
+
+/* ═══════════ 12 · HOW IT'S BUILT 106.5 – 125.9 ═══════════ */
+{
+  bgTo(106.4, "#fbfaf7", 0.3);
+  faceTo(106.3, { x: 1640, y: 60, w: 220, h: 220, r: 110 }, { dur: 0.6, zoom: 1.75, fill: "#e8f3ff", sound: null });
+  const head = $(`<div class="abs" style="left:960px;top:80px;translate:-50% 0;display:flex;align-items:center;gap:22px;font:700 34px 'Plus Jakarta Sans';color:#6b6a67">Built with <img src="${A}assets/firebase-flame.png" style="height:56px"> Firebase <span style="opacity:.4">+</span> ${gemini.replace(/30/g, "48")} Gemini <span style="opacity:.4">by</span> <img src="${A}assets/google.png" style="height:46px;margin-top:8px"></div>`);
+  gsap.set(head, { y: 60, opacity: 0 });
+  tl.to(head, { y: 0, opacity: 1, duration: 0.6, ease: OUT }, 106.6);
+  const dev = $(`<div class="abs" style="left:210px;top:330px;width:500px;height:360px;border-radius:34px;background:#e6f6ec;padding:40px"><div style="font-size:64px">💻</div><div style="font:800 46px 'Plus Jakarta Sans';letter-spacing:-.03em;margin-top:10px">Your device</div><div style="display:flex;align-items:center;gap:10px;font:700 30px 'Plus Jakarta Sans';margin-top:12px">${gemini} Gemini Nano</div><div class="tag" style="margin-top:16px;color:#17703c;font-size:24px">everyday chat · briefings · offline</div></div>`);
+  gsap.set(dev, { opacity: 0 }); tl.set(dev, { opacity: 1 }, 107.0);
+  const cloud = $(`<div class="abs" style="left:1210px;top:330px;width:500px;height:360px;border-radius:34px;background:#e8f3ff;padding:40px"><div style="font-size:64px">☁️</div><div style="font:800 46px 'Plus Jakarta Sans';letter-spacing:-.03em;margin-top:10px">Cloud</div><div style="display:flex;align-items:center;gap:10px;font:700 30px 'Plus Jakarta Sans';margin-top:12px">${gemini} Gemini</div><div class="tag" style="margin-top:16px;color:#1563b0;font-size:24px">photos · long reports</div></div>`);
+  tl.fromTo(cloud, { scale: 0 }, { scale: 1, duration: 0.6, ease: POP }, 107.3);
+  sfx(107.3, "pop", 0.7);
+  const wire = $(`<svg class="abs" style="left:0;top:0" width="1920" height="1080"><path id="wp" d="M710 510 H1210" stroke="#c9c4bb" stroke-width="6" stroke-dasharray="500" stroke-dashoffset="500" fill="none" stroke-linecap="round"/></svg>`, "behind");
+  tl.to(wire.querySelector("#wp"), { strokeDashoffset: 0, duration: 0.6, ease: "power2.inOut" }, 107.6);
+  const hub = $(`<div class="abs" style="left:960px;top:510px;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 28px;border-radius:28px;background:#fff;box-shadow:0 24px 60px -18px rgba(40,30,20,.35);z-index:2"><img src="${A}assets/firebase-flame.png" style="height:60px"><div style="font:800 28px 'Plus Jakarta Sans'">Firebase AI Logic</div><div class="tag" style="font-size:20px">hybrid inference</div></div>`);
+  gsap.set(hub, { scale: 0 });
+  popIn(hub, 107.5, { sound: "thud" });
+  // packets: device first, cloud only when it helps
+  const pk = (from, to, at, c) => { const d = $(`<div class="abs" style="left:${from}px;top:500px;width:22px;height:22px;border-radius:50%;background:${c};box-shadow:0 0 0 8px ${c}33;opacity:0;z-index:3"></div>`); tl.to(d, { opacity: 1, duration: 0.05 }, at); tl.to(d, { left: to, duration: 0.7, ease: "power2.inOut" }, at); tl.to(d, { opacity: 0, duration: 0.1 }, at + 0.7); sfx(at, "blip", 0.5); };
+  pk(940, 600, 110.0, "#45c37b"); pk(940, 600, 110.9, "#45c37b"); pk(940, 600, 111.8, "#45c37b");
+  tl.to(dev, { scale: 1.05, boxShadow: "0 0 0 8px #45c37b55", duration: 0.35, ease: POP }, 110.6);
+  tl.to(dev, { scale: 1, duration: 0.4 }, 112.6);
+  pk(960, 1310, 113.8, "#4dacff");
+  tl.to(cloud, { scale: 1.05, boxShadow: "0 0 0 8px #4dacff55", duration: 0.35, ease: POP }, 114.4);
+  tl.to(cloud, { scale: 1, boxShadow: "0 0 0 0 #4dacff00", duration: 0.4 }, 115.4);
+  const ac = $(`<div class="pill" style="left:560px;top:800px;font-size:30px">🛡️ App Check <span class="tag" style="font-size:20px">every request</span></div>`);
+  const rc = $(`<div class="pill" style="left:1000px;top:800px;font-size:30px">🎛️ Remote Config <span class="tag" style="font-size:20px">swap models, no update</span></div>`);
+  gsap.set([ac, rc], { scale: 0 }); popIn(ac, 116.05, { sound: "click" }); popIn(rc, 118.45, { sound: "click" });
+  // Wi-Fi off
+  const sw = $(`<div class="abs" style="left:960px;top:640px;translate:-50% 0;display:flex;align-items:center;gap:16px;padding:14px 22px;border-radius:999px;background:#fff;box-shadow:0 18px 40px -14px rgba(40,30,20,.3);font:700 28px 'Plus Jakarta Sans';z-index:3">Wi-Fi <div id="tr" style="position:relative;width:84px;height:48px;border-radius:24px;background:#45c37b"><div id="kn" class="abs" style="left:40px;top:4px;width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)"></div></div></div>`);
+  gsap.set(sw, { scale: 0 });
+  popIn(sw, 121.0, { sound: "pop" });
+  tl.to(sw.querySelector("#kn"), { left: 4, duration: 0.25, ease: "power3.inOut" }, 122.4);
+  tl.to(sw.querySelector("#tr"), { backgroundColor: "#c9c4bb", duration: 0.25 }, 122.4);
+  sfx(122.4, "switch", 1);
+  tl.to(cloud, { filter: "grayscale(1)", opacity: 0.4, duration: 0.4 }, 122.6);
+  tl.to(wire.querySelector("#wp"), { attr: { "stroke-dasharray": "14 18" }, opacity: 0.5, duration: 0.3 }, 122.6);
+  const ok = $(`<div class="pill" style="left:250px;top:240px;background:#45c37b;color:#fff;font-size:32px">${check("#fff")} Kin keeps working</div>`);
+  gsap.set(ok, { scale: 0, transformOrigin: "left center" });
+  popIn(ok, 124.2, { sound: "ding" });
+  tl.to(dev, { scale: 1.06, boxShadow: "0 0 0 10px #45c37b66", duration: 0.35, ease: POP }, 124.2);
+  // device box expands to the full frame → close
+  tl.to([head, cloud, hub, ac, rc, sw, ok, wire], { opacity: 0, duration: 0.25 }, 125.6);
+  tl.set(face, { left: 210, top: 330, width: 500, height: 360, borderRadius: "34px" }, 125.62);
+  tl.set(faceFill, { backgroundColor: "#e6f6ec" }, 125.62);
+  tl.set(fv, { scale: 1.6 }, 125.62);
+  tl.set(dev, { display: "none" }, 125.62);
+  var dev12 = dev;
+}
+
+/* ═══════════ 13 · CLOSE 125.9 – end ═══════════ */
+{
+  bgTo(125.7, "#f3f1ec", 0.5);
+  faceTo(125.7, { x: 0, y: 0, w: 1060, h: H, r: 0 }, { dur: 0.95, zoom: 1.0, fill: "rgba(236,232,225,1)", sound: "whoosh" });
+  const items = [["🔒", "Stays in your browser", 126.6], ["👤", "No account", 128.35], ["🗄️", "No server copy", 129.1], ["💸", "Free to run", 130.55], ["🛡️", "Private by default", 131.5], ["✨", "Smarter when it needs to be", 132.9]];
+  const ps = items.map(([e, t, at], i) => {
+    const p = $(`<div class="pill" style="left:1130px;top:${150 + i * 120}px;font-size:36px;padding:18px 28px"><span>${e}</span>${t}</div>`);
+    gsap.set(p, { x: 300, opacity: 0 });
+    tl.to(p, { x: 0, opacity: 1, duration: 0.5, ease: POP }, at); sfx(at, "click", 0.8); return p;
+  });
+  tl.to(ps, { y: -500, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.03 }, 133.9);
+  const logo = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:1150px;top:250px;width:120px">`);
+  gsap.set(logo, { scale: 0, transformOrigin: "50% 100%" });
+  tl.fromTo(logo, { scaleX: 0.3, scaleY: 1.5, y: -100 }, { scaleX: 1, scaleY: 1, y: 0, duration: 0.7, ease: "elastic.out(1,.55)", immediateRender: false }, 134.25);
+  sfx(134.25, "boing", 0.8);
+  const k = kt("Kin", { x: 1290, y: 240, size: 150 });
+  inn(k, 134.35, { sound: null });
+  const tag = kt("Your health, remembered.", { x: 1150, y: 450, size: 58 });
+  inn(tag, 134.75, { sound: "thud" });
+  const url = $(`<div class="pill" style="left:1150px;top:600px;font-size:40px;padding:20px 30px;background:#2e2d2c;color:#fff"><span id="u"></span><span class="dot" style="background:#4dacff;margin-left:6px"></span></div>`);
+  gsap.set(url, { scale: 0, transformOrigin: "left center" });
+  popIn(url, 135.75, { sound: "pop" });
+  typeText(url.querySelector("#u"), "kin.kopontech.com", 135.9, 137.0);
+  const built = $(`<div class="abs" style="left:1150px;top:760px;display:flex;align-items:center;gap:14px;font:600 26px Inter;color:#6b6a67">Built with <img src="${A}assets/firebase-flame.png" style="height:38px"> Firebase AI Logic + ${gemini} Gemini</div>`);
+  riseIn(built, 136.4, { dist: 60, sound: null });
+  // last beat: he shrinks into a circle beside the logo
+  tl.to({}, { duration: 0.01 }, 141.0);
+}
+
+/* ═══════════ captions (from his own words) ═══════════ */
+const CAP_OFF = [[0, 6.3], [11.7, 22.6], [74.0, 87.3], [87.3, 90.3], [133.9, 999]];
+const capX = (t) => (t > 33.1 && t < 43.8 ? 1180 : t > 22.6 && t < 33.1 ? 1225 : t > 54.6 && t < 65 ? 640 : 960);
+const capDark = (t) => !((t > 6.3 && t < 11.7) || (t > 33.1 && t < 43.8) || (t > 54.6 && t < 65));
+fetch(A + "words.json").then((r) => r.json()).then((ws) => {
+  const chunks = []; let cur = [];
+  ws.forEach((w, i) => {
+    cur.push(w);
+    const next = ws[i + 1];
+    if (/[.,?!]$/.test(w[2]) || cur.length >= 4 || !next || next[0] - w[1] > 0.45) { chunks.push(cur); cur = []; }
+  });
+  const box = document.getElementById("caps");
+  chunks.forEach((c, i) => {
+    const t0 = c[0][0];
+    if (CAP_OFF.some(([a, b]) => t0 >= a && t0 < b)) return;
+    const el = document.createElement("div");
+    el.className = "chunk" + (capDark(t0) ? " dark" : "");
+    el.style.left = capX(t0) + "px";
+    el.innerHTML = c.map((w) => `<span class="w"><span>${w[2]}</span></span>`).join(" ");
+    box.appendChild(el);
+    const spans = el.querySelectorAll(".w>span");
+    gsap.set(spans, { yPercent: 150 });
+    const ins = c.map((w) => Math.max(0, w[0] - 0.04));
+    c.forEach((w, j) => tl.fromTo(spans[j], { yPercent: 150 }, { yPercent: 0, duration: 0.3, ease: "back.out(2)", immediateRender: false }, ins[j]));
+    const next = chunks[i + 1] ? chunks[i + 1][0][0] : 1e9;
+    const out = Math.max(ins[ins.length - 1] + 0.32, Math.min(next - 0.2, c[c.length - 1][1] + 0.5));
+    spans.forEach((sp) => tl.fromTo(sp, { yPercent: 0 }, { yPercent: -150, duration: 0.15, ease: "power3.in", immediateRender: false }, out));
+  });
+  boot();
+});
+
+/* ═══════════ seek API for the frame renderer ═══════════ */
+const seekVideo = (v, t) => new Promise((res) => {
+  t = Math.min(t, v.duration - 0.04);
+  if (Math.abs(v.currentTime - t) < 0.001 && v.readyState >= 2) return res();
+  const done = () => { v.removeEventListener("seeked", done); res(); };
+  v.addEventListener("seeked", done); v.currentTime = t;
+});
+window.__promo = { duration: 141.0, cues, ready: false, async seek(t) { tl.seek(t, false); await seekVideo(fv, Math.max(0, t)); } };
+function boot() {
+  window.__promo.duration = tl.duration();
+  const imgs = [...document.querySelectorAll("img")].map((i) => i.complete ? 0 : new Promise((r) => (i.onload = i.onerror = r)));
+  Promise.all([document.fonts.ready, ...imgs, new Promise((r) => (fv.readyState >= 2 ? r() : fv.addEventListener("loadeddata", r, { once: true })))])
+    .then(() => window.__promo.seek(0)).then(() => (window.__promo.ready = true));
+}
+// preview: ?t=12.3 jumps there; ?play=1 plays in real time
+const q = new URLSearchParams(location.search);
+if (!q.has("capture")) {
+  const iv = setInterval(() => { if (!window.__promo.ready) return; clearInterval(iv); if (q.get("t")) window.__promo.seek(+q.get("t")); if (q.get("play")) { const s = performance.now() - (+q.get("t") || 0) * 1000; const f = async () => { await window.__promo.seek((performance.now() - s) / 1000); requestAnimationFrame(f); }; f(); } }, 100);
+}
+</script></body></html>

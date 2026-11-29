@@ -59,6 +59,15 @@ const dur = await evalJS("window.__promo.duration");
 const cues = await evalJS("window.__promo.cues");
 writeFileSync(OUT.replace(/\.mp4$/, ".cues.json"), JSON.stringify({ duration: dur, cues }, null, 1));
 const total = Math.ceil(dur * FPS);
+if (process.env.AT) {
+  // AT=1.2,5,9 → jump straight to those moments (no frame stepping) and save PNGs, for layout checks
+  for (const t of process.env.AT.split(",").map(Number)) {
+    await evalJS(`window.__promo.seek(${t})`);
+    const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
+    writeFileSync(OUT.replace(/\.mp4$/, `-${t.toFixed(2).padStart(6, "0")}.jpg`), Buffer.from(data, "base64"));
+  }
+  ws.close(); chrome.kill(); process.exit(0);
+}
 // STILLS=2.9,5.6 → only save those moments as PNGs next to OUT (quick layout check)
 if (process.env.STILLS) {
   for (const t of process.env.STILLS.split(",").map(Number)) {

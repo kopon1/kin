@@ -27,7 +27,7 @@ interface ScanResult {
 
 const PROMPT = `You help a person with diabetes log things from a photo. Look at the image and answer with JSON only:
 {"kind": "prescription" | "medicine" | "glucose_meter" | "meal" | "appointment" | "other",
- "summary": one short friendly sentence describing what you see,
+ "summary": one short sentence saying what the photo shows, e.g. "A prescription label for Atorvastatin 20 mg, once daily at bedtime." Never say you logged, saved or added anything: the person confirms that,
  "meds": [{"name": "Metformin", "dose": "500 mg", "times": ["08:00","20:00"], "with_food": true}],
  "glucose": {"value": 142, "unit": "mg/dL"} or null,
  "meal": {"description": "Oatmeal with berries", "carbs_g": 45} or null,
