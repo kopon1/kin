@@ -265,6 +265,18 @@ async function recordInference(source: Source, ms: number, kind: string) {
 }
 
 /** Stream text through Firebase AI Logic (hybrid). Throws NoAIError when no model can run (callers use rules). */
+/** House style: no em dashes (or spaced en dashes) in anything Kin says. Models, especially
+ *  Gemini Nano, don't reliably follow that instruction, so it's enforced on the text itself. */
+export function noDashes(t: string) {
+  return t
+    .replace(/(\d)\s*[–—]\s*(\d)/g, "$1 to $2") // 70–180 → 70 to 180
+    .replace(/\s*—\s*/g, ", ")
+    .replace(/\s+–\s+/g, ", ")
+    .replace(/,\s*([,.!?;:])/g, "$1")
+    .replace(/^,\s*/gm, "")
+    .replace(/,\s*$/gm, "");
+}
+
 export async function generateText(opts: {
   system: string;
   prompt: string;
@@ -290,13 +302,13 @@ export async function generateText(opts: {
     let full = "";
     for await (const chunk of res.stream) {
       full += chunk.text();
-      onChunk?.(full);
+      onChunk?.(noDashes(full));
     }
     const final = await res.response;
     const source: Source = final.inferenceSource === "on_device" ? "on_device" : "in_cloud";
     const ms = Math.round(performance.now() - t0);
     await recordInference(source, ms, kind);
-    return { text: full.trim() || final.text().trim(), source, ms };
+    return { text: noDashes(full.trim() || final.text().trim()), source, ms };
   };
 
   if (firebaseConfigured) {
