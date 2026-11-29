@@ -18,7 +18,7 @@ const env = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 export const CLOUD_MODEL = process.env.NEXT_PUBLIC_CLOUD_MODEL || "gemini-3.5-flash-lite";
-export const CLOUD_DEEP_MODEL = process.env.NEXT_PUBLIC_CLOUD_DEEP_MODEL || "gemini-3.8-flash";
+export const CLOUD_DEEP_MODEL = process.env.NEXT_PUBLIC_CLOUD_DEEP_MODEL || "gemini-3.5-flash-lite";
 const RECAPTCHA_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY;
 const APPCHECK_DEBUG = process.env.NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN;
 
@@ -182,7 +182,8 @@ async function getModel(kind: Kind, mode: AIMode, system: string): Promise<Gener
       inCloudParams: {
         model: kind === "deep" ? modelNames.deep : modelNames.everyday,
         systemInstruction: system,
-        generationConfig: { temperature: kind === "deep" ? 0.3 : 0.7 },
+        // Gemini 3 models think by default; keep it short so replies start streaming quickly.
+        generationConfig: { temperature: kind === "deep" ? 0.3 : 0.7, thinkingConfig: { thinkingLevel: "LOW" } } as never,
       },
     }, { timeout: CLOUD_TIMEOUT_MS[kind] });
   }

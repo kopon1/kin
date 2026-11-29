@@ -115,7 +115,7 @@ export function KinApp() {
         <main className={tab === "chat" && !top ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto"} id="kin-main">
           {tab === "chat" ? (
             <div className="mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col">
-              <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} />
+              <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} nav={nav} />
             </div>
           ) : (
             <div className={cn("mx-auto w-full", tab === "home" ? "max-w-[1120px]" : "max-w-[780px]")}>

@@ -15,7 +15,7 @@ Everything in the brief was built autonomously: phases 0 to 6, plus part of the 
 - **Firebase project:** `kin-health-companion` (Spark plan). Web app "Kin Web". Config is in `.env.local` (gitignored).
 - **AI Logic:** provisioned with the Gemini Developer API. Cloud replies were verified live.
 - **App Check:** reCAPTCHA Enterprise score key `6Lc_JjUu…` registered for `localhost`, `kin-health-companion.web.app` and `kin-health-companion.firebaseapp.com`. Enforcement is **ON** for AI Logic: calls without a token get 401. A localhost debug token is in `.env.development.local` (dev builds only, never bundled into production).
-- **Remote Config:** `cloud_model = gemini-3.5-flash-lite`, `cloud_deep_model = gemini-3.8-flash`. Change these in the console to switch models without redeploying.
+- **Remote Config:** `cloud_model = gemini-3.5-flash-lite`, `cloud_deep_model = gemini-3.5-flash-lite` (3.8-flash timed out on the free tier). Change these in the console to switch models without redeploying.
 - **Hosting:** https://kin-health-companion.web.app
 - **Repo:** https://github.com/kopon1/kin (private). Its history contains the Apple emoji/memoji, so remove them from the history before making it public.
 - **Offline:** the first visit precaches all 127 files of the build (`scripts/precache.mjs`). Verified on the live site with the network off: every page loads, and chat logs and replies with the offline rules (or Gemini Nano when available).

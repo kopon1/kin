@@ -40,7 +40,7 @@ All AI goes through `lib/ai.ts`, which uses the **Firebase AI Logic hybrid infer
 - `initializeDeviceModel(onProgress)` downloads Nano only after the user asks, with a progress bar.
 - On-device inference is single-turn, so Kin rebuilds a ranked, budgeted context for every call: profile, meds, today's doses, top memories, 7-day stats and recent logs.
 - **App Check** (reCAPTCHA Enterprise, or a debug token) protects the AI Logic calls.
-- **Remote Config** holds the cloud model names (`gemini-3.5-flash-lite` everyday, `gemini-3.8-flash` for the doctor summary), so models can be changed without redeploying.
+- **Remote Config** holds the cloud model names (`gemini-3.5-flash-lite` for chat and for the doctor summary, swappable to a bigger model), so models can be changed without redeploying.
 - **Offline, the SDK runs `ONLY_ON_DEVICE`.** With no network Kin never tries the cloud; with no on-device model either, a local rule engine answers from your own data and memories.
 
 ## How we built it

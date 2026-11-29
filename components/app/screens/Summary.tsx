@@ -87,7 +87,7 @@ export function Summary({ onBack }: { onBack: () => void }) {
               </div>
               {shownSource && <SourceBadge source={shownSource} />}
             </div>
-            {(short || shownSource === "on_device") && <p className="mb-3 rounded-[14px] bg-[#fff6e5] px-3 py-2 text-[12.5px] text-amber-ink">Short on-device version: the cloud model wasn&apos;t reachable.</p>}
+            {shownSource === "on_device" && <p className="mb-3 rounded-[14px] bg-[#fff6e5] px-3 py-2 text-[12.5px] text-amber-ink">Short version made on your device with Gemini Nano.</p>}
             {shownSource === "local_rules" && <p className="mb-3 rounded-[14px] bg-btn-soft px-3 py-2 text-[12.5px] text-ink-soft">Built from your numbers by Kin&apos;s offline rules (no AI available).</p>}
             <div className="space-y-4">
               <AnimatePresence initial={false}>

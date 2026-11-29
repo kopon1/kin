@@ -253,18 +253,27 @@ export async function generateDoctorSummary(days: number, onSections: (s: Report
   let source: Source = "local_rules";
   let sections: ReportSection[] = [];
   try {
-    const res = await generateText({ system, prompt, kind: "deep", onChunk: (t) => onSections(parseSections(t), "in_cloud") });
+    // Hard cap: a slow or stuck deep model must never leave the button spinning.
+    let streamed = "";
+    const res = await withTimeout(
+      generateText({ system, prompt, kind: "deep", onChunk: (t) => { streamed = t; onSections(parseSections(t), "in_cloud"); } }),
+      45_000,
+    ).catch((e) => {
+      // timed out mid-stream: keep what arrived if it's a usable summary
+      if (parseSections(streamed).length >= 4) return { text: streamed, source: "in_cloud" as Source, ms: 45_000 };
+      throw e;
+    });
     sections = parseSections(res.text);
     source = res.source;
     short = res.source === "on_device";
   } catch {
     try {
-      const res = await generateText({
+      const res = await withTimeout(generateText({
         system,
         prompt: prompt.replace("Max 260 words", "Max 140 words, keep it short"),
         kind: "everyday",
         onChunk: (t) => onSections(parseSections(t), "on_device"),
-      });
+      }), 25_000);
       sections = parseSections(res.text);
       source = res.source;
       short = true;
@@ -283,6 +292,13 @@ export async function generateDoctorSummary(days: number, onSections: (s: Report
   onSections(sections, source);
   const id = await db.reports.add({ createdAt: Date.now(), rangeDays: days, sections, source, short });
   return { id, sections, source, short };
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timed out")), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
 }
 
 // ── Appointment prep ────────────────────────────────────────────────────────

@@ -151,4 +151,6 @@ export interface Settings {
   lastInference?: { source: Source; ms: number; at: number; kind: string };
   /** Start of the current chat thread ("New chat"). Older messages stay stored and searchable. */
   chatSince?: number;
+  /** Read Kin's replies aloud with the browser's built-in voices (works offline). */
+  speak?: { on: boolean; voice?: string; rate?: number };
 }

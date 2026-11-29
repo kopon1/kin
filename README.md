@@ -87,7 +87,7 @@ pnpm dev                     # http://localhost:3000
 ### Environment
 
 See `.env.example`. All variables are `NEXT_PUBLIC_*` (this is a static, client-only app):
-`NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_CLOUD_MODEL` (default `gemini-3.5-flash-lite`), `NEXT_PUBLIC_CLOUD_DEEP_MODEL` (default `gemini-3.8-flash`), `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY`, `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN`, `NEXT_PUBLIC_DEMO_VIDEO_URL`, `NEXT_PUBLIC_GITHUB_URL`.
+`NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_CLOUD_MODEL` (default `gemini-3.5-flash-lite`), `NEXT_PUBLIC_CLOUD_DEEP_MODEL` (default `gemini-3.5-flash-lite`; `gemini-3.8-flash` did not respond on the free tier), `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY`, `NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN`, `NEXT_PUBLIC_DEMO_VIDEO_URL`, `NEXT_PUBLIC_GITHUB_URL`.
 
 ## Deploy (Firebase Hosting)
 

@@ -14,6 +14,10 @@ import { KinMark } from "@/components/kin/KinMark";
 import { SourceBadge, MemoryChip } from "@/components/ui/SourceBadge";
 import { SafetyCard } from "../SafetyCard";
 import { cn } from "@/lib/cn";
+import { ChatMenu } from "../ChatMenu";
+import { QuickAdd } from "./Log";
+import { speak } from "@/lib/speech";
+import type { Nav } from "../nav";
 
 const SUGGESTIONS = [
   "Glucose 132 after lunch",
@@ -24,7 +28,7 @@ const SUGGESTIONS = [
   "I usually walk after dinner",
 ];
 
-export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPendingUsed?: () => void }) {
+export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null; onPendingUsed?: () => void; nav: Nav }) {
   // Only the current thread is shown; "New chat" moves chatSince forward. Memories carry over.
   const since = useLiveQuery(async () => (await db.settings.get("app"))?.chatSince ?? 0, [], 0);
   const messages = useLiveQuery(() => db.messages.where("at").aboveOrEqual(since).sortBy("at"), [since], [] as Message[]);
@@ -35,6 +39,7 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
   const [mood, setMood] = useState<KinMood>("idle");
+  const [logging, setLogging] = useState(false);
   const online = useOnline();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -67,6 +72,8 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
     setMood("thinking");
     try {
       const r = await sendMessage(t, { onPhase: setBusy, onDraft: setDraft });
+      const sp = (await db.settings.get("app"))?.speak;
+      if (sp?.on) speak(r.reply.text, sp);
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
       setTimeout(() => setMood("idle"), 3500);
     } catch (e) {
@@ -183,6 +190,18 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
           send(text);
         }}
       >
+        <ChatMenu
+          nav={nav}
+          disabled={!!busy}
+          canNewChat={messages.length > 0}
+          onNewChat={async () => {
+            await patchSettings({ chatSince: Date.now() });
+            inputRef.current?.focus();
+          }}
+          onLog={() => setLogging(true)}
+          onAsk={(q) => send(q)}
+          lastReply={[...messages].reverse().find((m) => m.role === "kin")?.text}
+        />
         <label htmlFor="kin-input" className="sr-only">Message Kin</label>
         <textarea
           id="kin-input"
@@ -208,6 +227,7 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
           <ArrowUp size={20} strokeWidth={2.5} />
         </button>
       </form>
+      <QuickAdd open={logging} onClose={() => setLogging(false)} />
     </div>
   );
 }
