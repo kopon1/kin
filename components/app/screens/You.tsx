@@ -107,7 +107,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
                 <div>
                   <p className="text-[14.5px] font-medium">On-device AI</p>
                   <p className="text-[12.5px] text-ink-soft">
-                    {avail?.device === "available" ? "Ready · Gemini Nano" : avail?.device === "downloadable" ? "Ready to download" : avail?.device === "downloading" ? "Downloading…" : avail?.device === "unavailable" ? "Unavailable: needs ~22 GB free disk" : "Needs Chrome 139+ with the Prompt API flag"}
+                    {dl != null ? `Downloading Gemini Nano… ${Math.round(dl * 100)}% (keep this tab open)` : avail?.device === "available" ? "Ready · Gemini Nano" : avail?.device === "downloadable" ? "Ready to download" : avail?.device === "downloading" ? "Downloading…" : avail?.device === "unavailable" ? "Unavailable: needs ~22 GB free disk" : "Needs Chrome 139+ with the Prompt API flag"}
                   </p>
                 </div>
               </div>
