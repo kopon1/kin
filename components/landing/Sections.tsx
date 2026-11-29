@@ -301,12 +301,12 @@ export function Footer() {
         <div>
           <KinLogo />
           <p className="mt-4 max-w-[300px] text-[13px] leading-relaxed text-ink-soft">{NOT_MEDICAL_ADVICE}</p>
-          <p className="mt-2 text-[13px] text-ink-soft">Built for #BuildHybridAI 2026. MIT licensed.</p>
+          <p className="mt-2 text-[13px] text-ink-soft">Built for #BuildHybridAI 2026. Apache-2.0 licensed.</p>
         </div>
         {[
-          ["Product", [["Open Kin", "/app/"], ["Try the demo", "/app/?demo=1"], ["Features", "#features"], ["Privacy", "#privacy"]]],
-          ["Build", [["How it works", "#how"], ["GitHub", GITHUB_URL], ["Meet the mascot", "/mascot/"], ["Styleguide", "/styleguide/"]]],
-          ["Legal", [["MIT License", GITHUB_URL + "/blob/main/LICENSE"], ["Not medical advice", "#how"]]],
+          ["Product", [["Open Kin", "/app/"], ["Try the demo", "/app/?demo=1"], ["Why Kin", "/why/"], ["Features", "/#features"], ["Privacy", "/#privacy"]]],
+          ["Build", [["How it works", "/#how"], ["GitHub", GITHUB_URL], ["Meet the mascot", "/mascot/"], ["Styleguide", "/styleguide/"]]],
+          ["Legal", [["Apache-2.0 License", GITHUB_URL + "/blob/main/LICENSE"], ["Not medical advice", "/why/"]]],
         ].map(([h, ls]) => (
           <div key={h as string}>
             <p className="text-[15px] font-medium text-ink">{h as string}</p>

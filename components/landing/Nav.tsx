@@ -8,9 +8,10 @@ import { PillLink } from "@/components/ui/Button";
 export const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || "https://github.com/kopon1/kin";
 
 const links = [
-  { href: "#features", label: "Features" },
-  { href: "#how", label: "How it works" },
-  { href: "#privacy", label: "Privacy" },
+  { href: "/why/", label: "Why Kin" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#privacy", label: "Privacy" },
   { href: GITHUB_URL, label: "GitHub" },
 ];
 

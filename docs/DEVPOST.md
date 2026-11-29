@@ -77,6 +77,7 @@ Kin is a private, always-available companion for people with type 2 diabetes. It
 
 ## Links
 
+- Why Kin (the problem): https://kin.kopontech.com/why/
 - Live demo: https://kin.kopontech.com/app/?demo=1 (mirror: https://kin-health-companion.web.app/app/?demo=1)
 - Code: https://github.com/kopon1/kin
 - Video: [YouTube URL]
