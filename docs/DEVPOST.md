@@ -41,6 +41,8 @@ All AI goes through `lib/ai.ts`, which uses the **Firebase AI Logic hybrid infer
 - On-device inference is single-turn, so Kin rebuilds a ranked, budgeted context for every call: profile, meds, today's doses, top memories, 7-day stats and recent logs.
 - **App Check** (reCAPTCHA Enterprise, or a debug token) protects the AI Logic calls.
 - **Remote Config** holds the cloud model names (`gemini-3.5-flash-lite` for chat and for the doctor summary, swappable to a bigger model), so models can be changed without redeploying.
+- **Natural read-aloud with Gemini TTS.** Replies can be spoken with `gemini-3.1-flash-tts-preview` through the same Firebase AI Logic SDK (`responseModalities: ["AUDIO"]`, prebuilt voices), also behind App Check.
+- **Personal chat suggestions.** The hybrid model writes the tap-to-send suggestions from what Kin remembers about the person.
 - **Offline, the SDK runs `ONLY_ON_DEVICE`.** With no network Kin never tries the cloud; with no on-device model either, a local rule engine answers from your own data and memories.
 
 ## How we built it

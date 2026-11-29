@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { Brain, CalendarCheck, FileText, HeartPulse, Plus, RotateCcw, SquarePen, Volume2, VolumeX, PenLine } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, patchSettings } from "@/lib/db";
-import { canSpeak, englishVoices, speak, stopSpeaking } from "@/lib/speech";
+import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
+import { TTS_VOICES } from "@/lib/ai";
 import { cn } from "@/lib/cn";
 import type { Nav } from "./nav";
 import type { Settings } from "@/lib/types";
@@ -24,17 +25,8 @@ export function ChatMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const OFF: SpeakCfg = { on: false, rate: 1 };
+  const OFF: SpeakCfg = { on: false };
   const speakCfg = useLiveQuery(async () => (await db.settings.get("app"))?.speak ?? OFF, [], OFF);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-
-  useEffect(() => {
-    if (!canSpeak()) return;
-    const load = () => setVoices(englishVoices());
-    load();
-    speechSynthesis.addEventListener("voiceschanged", load);
-    return () => speechSynthesis.removeEventListener("voiceschanged", load);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -110,7 +102,10 @@ export function ChatMenu({
                 <div className="my-1.5 h-px bg-line" />
                 <label className="flex cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 hover:bg-bg-soft">
                   {speakCfg.on ? <Volume2 size={18} className={icon} /> : <VolumeX size={18} className={icon} />}
-                  <span className="flex-1 text-[15px]">Read replies aloud</span>
+                  <span className="flex-1">
+                    <span className="block text-[15px]">Read replies aloud</span>
+                    <span className="block text-[12px] text-ink-soft">Natural Gemini voice · needs internet</span>
+                  </span>
                   <input
                     type="checkbox"
                     className="peer sr-only"
@@ -124,27 +119,17 @@ export function ChatMenu({
                     <label className="block">
                       <span className="text-[12.5px] text-ink-soft">Voice</span>
                       <select
-                        value={speakCfg.voice ?? ""}
+                        value={speakCfg.voice ?? "Aoede"}
                         onChange={(e) => {
-                          const n = setSpeak({ voice: e.target.value || undefined });
-                          speak("Hi, I'm Kin.", n);
+                          const n = setSpeak({ voice: e.target.value });
+                          speak("Hi, I'm Kin. This is how I sound.", n);
                         }}
                         className="mt-1 h-10 w-full rounded-[12px] bg-bg-soft px-3 text-[14px]"
                       >
-                        <option value="">Default voice</option>
-                        {voices.map((v) => (
-                          <option key={v.name} value={v.name}>{v.name}{v.localService ? "" : " (online)"}</option>
+                        {TTS_VOICES.map((v) => (
+                          <option key={v} value={v}>{v}</option>
                         ))}
                       </select>
-                    </label>
-                    <label className="block">
-                      <span className="text-[12.5px] text-ink-soft">Speed: {(speakCfg.rate ?? 1).toFixed(1)}x</span>
-                      <input
-                        type="range" min={0.7} max={1.5} step={0.1}
-                        value={speakCfg.rate ?? 1}
-                        onChange={(e) => setSpeak({ rate: Number(e.target.value) })}
-                        className="mt-1 w-full accent-[#111]"
-                      />
                     </label>
                     {lastReply && (
                       <button type="button" className="flex items-center gap-2 text-[13.5px] font-medium text-blue-ink" onClick={() => speak(lastReply, speakCfg)}>

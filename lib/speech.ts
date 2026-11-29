@@ -1,15 +1,13 @@
-/* Read-aloud with the browser's built-in speechSynthesis: no network, no API key, works offline. */
-import { noDashes } from "./ai";
+/* Read-aloud with a natural Gemini voice (Firebase AI Logic TTS). Cloud only: offline, Kin stays
+ * quiet instead of falling back to the robotic built-in browser voice. */
+import { isOnline, noDashes, synthesizeSpeech } from "./ai";
 
-export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
+export const canSpeak = () => typeof window !== "undefined" && "AudioContext" in window;
+export const speechAvailable = () => canSpeak() && isOnline();
 
-export function englishVoices(): SpeechSynthesisVoice[] {
-  if (!canSpeak()) return [];
-  return speechSynthesis
-    .getVoices()
-    .filter((v) => v.lang.toLowerCase().startsWith("en"))
-    .sort((a, b) => Number(b.localService) - Number(a.localService) || a.name.localeCompare(b.name));
-}
+let ctx: AudioContext | null = null;
+let current: AudioBufferSourceNode | null = null;
+let token = 0;
 
 /** Strip emoji and markdown so the voice reads only words. */
 function plain(text: string) {
@@ -20,15 +18,45 @@ function plain(text: string) {
     .trim();
 }
 
-export function speak(text: string, opts: { voice?: string; rate?: number } = {}) {
-  if (!canSpeak() || !text.trim()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(plain(text));
-  const v = englishVoices().find((x) => x.name === opts.voice);
-  if (v) u.voice = v;
-  u.lang = v?.lang ?? "en-US";
-  u.rate = opts.rate ?? 1;
-  speechSynthesis.speak(u);
+function pcmToBuffer(c: AudioContext, bytes: Uint8Array, rate: number) {
+  const n = Math.floor(bytes.length / 2);
+  const buf = c.createBuffer(1, n, rate);
+  const ch = buf.getChannelData(0);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
+  return buf;
 }
 
-export const stopSpeaking = () => canSpeak() && speechSynthesis.cancel();
+export async function speak(text: string, opts: { voice?: string } = {}) {
+  if (!speechAvailable() || !text.trim()) return false;
+  const my = ++token;
+  stopSpeaking();
+  token = my;
+  try {
+    const audio = await synthesizeSpeech(plain(text).slice(0, 900), opts.voice);
+    if (!audio || my !== token) return false;
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") await ctx.resume();
+    const rate = Number(audio.mimeType.match(/rate=(\d+)/)?.[1] ?? 24000);
+    const buffer = /wav/i.test(audio.mimeType)
+      ? await ctx.decodeAudioData(audio.data.slice().buffer)
+      : pcmToBuffer(ctx, audio.data, rate);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start();
+    current = src;
+    return true;
+  } catch (e) {
+    console.warn("[kin] speech failed", e);
+    return false;
+  }
+}
+
+export function stopSpeaking() {
+  token++;
+  try {
+    current?.stop();
+  } catch {}
+  current = null;
+}
