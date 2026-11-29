@@ -16,7 +16,6 @@ import { SafetyCard } from "../SafetyCard";
 import { cn } from "@/lib/cn";
 import { ChatMenu } from "../ChatMenu";
 import { QuickAdd } from "./Log";
-import { speak } from "@/lib/speech";
 import { kinReact } from "@/lib/kinBus";
 import { aiSuggestions, contextualSuggestions, isLogSuggestion, pickDistinct } from "@/lib/suggest";
 import { activeThread, legacyBounds, openChat, startNewChat, threadOf } from "@/lib/chat";
@@ -73,8 +72,6 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     setMood("thinking");
     try {
       const r = await sendMessage(t, { onPhase: setBusy, onDraft: setDraft });
-      const sp = (await db.settings.get("app"))?.speak;
-      if (sp?.on) speak(r.reply.text, sp);
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
       if (r.safety) kinReact("sad");
       else if (r.chips.some((c) => c.kind === "remembered")) kinReact("love");
@@ -300,7 +297,6 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           onNewChat={newChat}
           onLog={() => setLogging(true)}
           onAsk={(q) => send(q)}
-          lastReply={[...messages].reverse().find((m) => m.role === "kin")?.text}
         />
         <label htmlFor="kin-input" className="sr-only">Message Kin</label>
         <textarea

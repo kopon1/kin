@@ -397,31 +397,3 @@ export async function aiAvailability() {
     anyAI: dev === "available" || (firebaseConfigured && isOnline()),
   };
 }
-
-// ── Natural voice: Gemini text-to-speech through Firebase AI Logic (cloud, App Check protected) ──
-export const TTS_MODEL = process.env.NEXT_PUBLIC_TTS_MODEL || "gemini-3.1-flash-tts-preview";
-export const TTS_VOICES = ["Aoede", "Kore", "Leda", "Zephyr", "Puck", "Charon", "Orus", "Fenrir"] as const;
-
-/** Returns 16-bit PCM audio (24 kHz mono) or a WAV file, plus its mime type. */
-export async function synthesizeSpeech(text: string, voice = "Aoede"): Promise<{ data: Uint8Array; mimeType: string } | null> {
-  if (!firebaseConfigured || !isOnline()) return null;
-  const app = await getApp();
-  if (!app) return null;
-  const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
-  const ai = getAI(app, { backend: new GoogleAIBackend() });
-  const model = getGenerativeModel(ai, {
-    model: TTS_MODEL,
-    generationConfig: {
-      responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
-    } as never,
-  });
-  const res = await model.generateContent(`Say warmly and naturally, like a caring friend: ${text}`);
-  const part = res.response.candidates?.[0]?.content?.parts?.find((p) => "inlineData" in p && p.inlineData);
-  const inline = part && "inlineData" in part ? part.inlineData : undefined;
-  if (!inline?.data) return null;
-  const bin = atob(inline.data);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { data: bytes, mimeType: inline.mimeType ?? "audio/L16;rate=24000" };
-}

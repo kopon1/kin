@@ -1,32 +1,23 @@
 /* The "+" menu next to the chat box: quick actions plus read-aloud settings. */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Brain, CalendarCheck, FileText, HeartPulse, Plus, RotateCcw, SquarePen, Volume2, VolumeX, PenLine } from "lucide-react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db, patchSettings } from "@/lib/db";
-import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
-import { TTS_VOICES } from "@/lib/ai";
+import { Brain, CalendarCheck, FileText, HeartPulse, Plus, SquarePen, PenLine } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Nav } from "./nav";
-import type { Settings } from "@/lib/types";
 
-type SpeakCfg = NonNullable<Settings["speak"]>;
 
 export function ChatMenu({
-  nav, onNewChat, canNewChat, onLog, onAsk, lastReply, disabled,
+  nav, onNewChat, canNewChat, onLog, onAsk, disabled,
 }: {
   nav: Nav;
   onNewChat: () => void;
   canNewChat: boolean;
   onLog: () => void;
   onAsk: (q: string) => void;
-  lastReply?: string;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const OFF: SpeakCfg = { on: false };
-  const speakCfg = useLiveQuery(async () => (await db.settings.get("app"))?.speak ?? OFF, [], OFF);
 
   useEffect(() => {
     if (!open) return;
@@ -40,12 +31,7 @@ export function ChatMenu({
     };
   }, [open]);
 
-  const setSpeak = (p: Partial<SpeakCfg>) => {
-    const next = { ...speakCfg, ...p };
-    patchSettings({ speak: next });
-    if (p.on === false) stopSpeaking();
-    return next;
-  };
+
   const run = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -97,49 +83,6 @@ export function ChatMenu({
             <button role="menuitem" className={item} onClick={run(() => nav.open({ name: "memory" }))}>
               <Brain size={18} className={icon} /> What Kin remembers
             </button>
-            {canSpeak() && (
-              <>
-                <div className="my-1.5 h-px bg-line" />
-                <label className="flex cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 hover:bg-bg-soft">
-                  {speakCfg.on ? <Volume2 size={18} className={icon} /> : <VolumeX size={18} className={icon} />}
-                  <span className="flex-1">
-                    <span className="block text-[15px]">Read replies aloud</span>
-                    <span className="block text-[12px] text-ink-soft">Natural Gemini voice · needs internet</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="peer sr-only"
-                    checked={speakCfg.on}
-                    onChange={(e) => setSpeak({ on: e.target.checked })}
-                  />
-                  <span className="relative h-6 w-10 rounded-full bg-line transition peer-checked:bg-green after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-4" />
-                </label>
-                {speakCfg.on && (
-                  <div className="space-y-2.5 px-3 pt-1 pb-2">
-                    <label className="block">
-                      <span className="text-[12.5px] text-ink-soft">Voice</span>
-                      <select
-                        value={speakCfg.voice ?? "Aoede"}
-                        onChange={(e) => {
-                          const n = setSpeak({ voice: e.target.value });
-                          speak("Hi, I'm Kin. This is how I sound.", n);
-                        }}
-                        className="mt-1 h-10 w-full rounded-[12px] bg-bg-soft px-3 text-[14px]"
-                      >
-                        {TTS_VOICES.map((v) => (
-                          <option key={v} value={v}>{v}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {lastReply && (
-                      <button type="button" className="flex items-center gap-2 text-[13.5px] font-medium text-blue-ink" onClick={() => speak(lastReply, speakCfg)}>
-                        <RotateCcw size={14} /> Hear the last reply again
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
