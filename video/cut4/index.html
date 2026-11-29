@@ -1,0 +1,569 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/600.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/700.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/plus-jakarta-sans/800.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/inter/500.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/inter/600.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#f4f1ea}
+body{font-family:"Plus Jakarta Sans",Inter,sans-serif;color:#2e2d2c;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+.abs{position:absolute}.layer{position:absolute;inset:0}
+#glow{position:absolute;inset:0;background:radial-gradient(1300px 760px at 50% -10%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%);pointer-events:none;z-index:2}
+.kt{position:absolute;font-weight:800;letter-spacing:-.045em;line-height:1.04;white-space:nowrap}
+.w{display:inline-block;will-change:transform,filter,opacity}
+#face{position:absolute;overflow:hidden;z-index:20}
+#face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;transform-origin:50% 28%}
+.card{position:absolute;background:#fff;border-radius:28px;box-shadow:0 40px 90px -30px rgba(40,30,20,.32),0 2px 0 rgba(0,0,0,.03)}
+.shot{position:absolute;background:#fff center/cover no-repeat;border-radius:26px;overflow:hidden;box-shadow:0 50px 110px -34px rgba(40,30,20,.38)}
+.pill{position:absolute;display:flex;align-items:center;gap:12px;padding:14px 24px;border-radius:999px;background:#fff;font:600 28px/1 "Plus Jakarta Sans";white-space:nowrap;box-shadow:0 18px 40px -16px rgba(40,30,20,.32)}
+.pill img{height:32px}
+.dot{width:12px;height:12px;border-radius:50%}
+.phone{position:absolute;border-radius:62px;background:#111;padding:14px;box-shadow:0 60px 120px -36px rgba(0,0,0,.5)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:49px;overflow:hidden;background:#fff center top/100% auto no-repeat}
+.phone .island{position:absolute;top:26px;left:50%;width:120px;height:34px;margin-left:-60px;background:#111;border-radius:20px;z-index:3}
+.vid{position:absolute;overflow:hidden;border-radius:30px;box-shadow:0 60px 120px -36px rgba(40,30,20,.4);background:#fff}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+#caps{position:absolute;left:0;right:0;bottom:56px;z-index:60;pointer-events:none}
+.chunk{position:absolute;left:960px;bottom:0;translate:-50% 0;white-space:nowrap;font:700 40px/1.2 "Plus Jakarta Sans";letter-spacing:-.015em;color:#fff;
+  background:rgba(30,29,28,.80);padding:12px 26px 14px;border-radius:22px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.tag{font:600 22px/1 Inter;color:#6b6a67;letter-spacing:.01em}
+</style></head>
+<body><div id="stage">
+  <div id="bg" class="layer" style="background:#f4f1ea;z-index:0"></div>
+  <div id="glow"></div>
+  <div id="behind" class="layer" style="z-index:10"></div>
+  <div id="face"><div id="faceFill" class="layer"></div><video id="fv" muted playsinline preload="auto" src="/video/build/cut3/face_alpha.webm"></video></div>
+  <div id="front" class="layer" style="z-index:30"></div>
+  <div id="top" class="layer" style="z-index:50"></div>
+  <div id="caps"></div>
+</div>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script>
+const W = 1920, H = 1080, A = "/video/build/cut2/", A3 = "/video/build/cut3/";
+const $ = (h, parent = "front") => { const d = document.createElement("div"); d.innerHTML = h.trim(); const el = d.firstElementChild; document.getElementById(parent).appendChild(el); return el; };
+const tl = gsap.timeline({ paused: true });
+const cues = [];
+const sfx = (t, type, vol = 1, extra = {}) => cues.push({ t: +t.toFixed(3), type, vol, ...extra });
+const EASE = "expo.inOut", OUT = "expo.out", SOFT = "power3.out";
+const media = []; // {el, start, from, end}
+let WORDS = [];
+
+// beat lookup: the start time of a phrase in his take (so every beat lands on the word)
+function at(phrase, after = 0) {
+  const p = phrase.toLowerCase().split(/\s+/).map((x) => x.replace(/[^a-z0-9']/g, ""));
+  for (let i = 0; i < WORDS.length; i++) {
+    if (WORDS[i][0] < after) continue;
+    if (p.every((x, j) => WORDS[i + j] && WORDS[i + j][2].toLowerCase().replace(/[^a-z0-9']/g, "") === x)) return WORDS[i][0];
+  }
+  console.warn("no beat for", phrase); return after;
+}
+const endOf = (phrase, after = 0) => { const t = at(phrase, after); const i = WORDS.findIndex((w) => w[0] === t); const n = phrase.split(/\s+/).length; return WORDS[i + n - 1][1]; };
+
+// ── text: each word fades up from blurred to sharp with a small rise, and leaves the same way ──
+function words(text) { return text.split(" ").map((w) => `<span class="w">${w}</span>`).join(" "); }
+function kt(text, { x, y, size = 96, color = "#2e2d2c", parent = "front", align = "left", weight = 800 } = {}) {
+  const el = $(`<div class="kt" style="left:${x}px;top:${y}px;font-size:${size}px;color:${color};font-weight:${weight};${align === "center" ? "translate:-50% 0;text-align:center" : ""}">${words(text)}</div>`, parent);
+  gsap.set(el.querySelectorAll(".w"), { opacity: 0, y: size * 0.35, filter: "blur(14px)" });
+  return el;
+}
+function inn(el, t, { stagger = 0.075, dur = 0.7, sound = "tick", vol = 0.5 } = {}) {
+  tl.to(el.querySelectorAll(".w"), { opacity: 1, y: 0, filter: "blur(0px)", duration: dur, ease: SOFT, stagger }, t);
+  if (sound) sfx(t, sound, vol);
+}
+function outUp(el, t, { stagger = 0.04, dur = 0.4 } = {}) {
+  tl.to(el.querySelectorAll(".w"), { opacity: 0, y: -40, filter: "blur(12px)", duration: dur, ease: "power2.in", stagger }, t);
+}
+function appear(el, t, { dur = 0.55, sound = "click", vol = 0.7, from = 0.86 } = {}) {
+  tl.fromTo(el, { opacity: 0, scale: from, filter: "blur(10px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: dur, ease: OUT, immediateRender: true }, t);
+  if (sound) sfx(t, sound, vol);
+}
+function vanish(el, t, dur = 0.35) { tl.to(el, { opacity: 0, y: -30, filter: "blur(10px)", duration: dur, ease: "power2.in" }, t); }
+const hidden = (el) => gsap.set(el, { opacity: 0 });
+
+// ── his frame: every transition is this shape morphing; a white ring when it's a shape ──
+const face = document.getElementById("face"), fv = document.getElementById("fv"), faceFill = document.getElementById("faceFill");
+const RING = "0 0 0 8px #fff, 0 30px 70px -20px rgba(40,30,20,.45)", NORING = "0 0 0 0px #fff, 0 0 0 0 rgba(0,0,0,0)";
+gsap.set(face, { left: 1600, top: 190, width: 0, height: 0, borderRadius: "50%", boxShadow: RING });
+gsap.set(fv, { scale: 1.7 });
+function faceTo(t, s, { dur = 0.9, ease = EASE, sound = "whoosh", zoom, fill, ring } = {}) {
+  const p = {};
+  const map = { x: "left", y: "top", w: "width", h: "height", r: "borderRadius" };
+  for (const k in map) if (s[k] !== undefined) p[map[k]] = k === "r" ? s[k] + "px" : s[k];
+  if (ring !== undefined) p.boxShadow = ring ? RING : NORING;
+  tl.to(face, { ...p, duration: dur, ease }, t);
+  if (zoom !== undefined) tl.to(fv, { scale: zoom, duration: dur, ease }, t);
+  if (fill !== undefined) tl.to(faceFill, { backgroundColor: fill, duration: dur * 0.6, ease: "power2.inOut" }, t);
+  if (sound) sfx(t, sound, 0.35);
+}
+const bg = document.getElementById("bg");
+const bgTo = (t, c, d = 0.6) => tl.to(bg, { backgroundColor: c, duration: d, ease: "power2.inOut" }, t);
+function wipe(t, color, { x = 960, y = 540, dur = 0.85 } = {}) {
+  const el = $(`<div class="abs" style="left:${x - 50}px;top:${y - 50}px;width:100px;height:100px;border-radius:50%;background:${color};transform:scale(0);z-index:1"></div>`, "stage");
+  tl.to(el, { scale: 48, duration: dur, ease: "power3.inOut" }, t);
+  tl.set(bg, { backgroundColor: color }, t + dur);
+  tl.set(el, { display: "none" }, t + dur + 0.01);
+  sfx(t, "whoosh", 0.4);
+}
+const typeText = (el, text, t0, t1) => {
+  const o = { n: 0 };
+  tl.to(o, { n: text.length, duration: t1 - t0, ease: "none", onUpdate: () => { el.textContent = text.slice(0, Math.round(o.n)); } }, t0);
+  sfx(t0, "type", 0.5, { dur: t1 - t0 });
+};
+const phone = (x, y, w, h, img, parent = "front") => $(`<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="scr" style="background-image:url(${img})"><div class="island"></div></div></div>`, parent);
+const clip = (src, x, y, w, h, start, from = 0, end = 999, parent = "front") => { const el = $(`<div class="vid" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><video muted playsinline preload="auto" src="${src}"></video></div>`, parent); media.push({ v: el.querySelector("video"), start, from, end }); return el; };
+const gemini = (s = 30) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><defs><linearGradient id="gg${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8ef7"/><stop offset=".6" stop-color="#9b72f0"/><stop offset="1" stop-color="#e86a9a"/></linearGradient></defs><path fill="url(#gg${s})" d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0z"/></svg>`;
+const flame = (h = 32) => `<img src="${A}assets/firebase-flame.png" style="height:${h}px">`;
+const check = (c = "#17703c") => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const drift = (el, t0, t1, s = 1.04) => tl.fromTo(el, { scale: 1 }, { scale: s, duration: t1 - t0, ease: "none", immediateRender: false }, t0);
+const CAP_OFF = [];
+
+const A4 = "/video/build/cut4/clips/";
+// a clean browser window that plays a real recording; map = [[compTime, clipTime], …] (piecewise linear)
+function appWin(name, x, y, w, map, { parent = "front", url = "kin.kopontech.com" } = {}) {
+  const vh = Math.round(w / 1.6438);
+  const el = $(`<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${vh + 44}px;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 60px 120px -36px rgba(40,30,20,.42),0 0 0 1px rgba(0,0,0,.05)">
+    <div style="height:44px;background:#f3f1ec;display:flex;align-items:center;gap:8px;padding:0 18px;border-bottom:1px solid #e6e2da">
+      <span style="width:12px;height:12px;border-radius:50%;background:#ff5f57"></span><span style="width:12px;height:12px;border-radius:50%;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:50%;background:#28c840"></span>
+      <div style="margin:0 auto;padding:6px 18px;border-radius:9px;background:#fff;font:500 15px Inter;color:#6b6a67">🔒 ${url}</div><span style="width:52px"></span></div>
+    <div class="cam" style="position:relative;width:${w}px;height:${vh}px;overflow:hidden"><video muted playsinline preload="auto" src="${A4}${name}.mp4" style="position:absolute;left:0;top:0;width:${w}px;height:${vh}px;transform-origin:0 0"></video></div></div>`, parent);
+  const v = el.querySelector("video");
+  media.push({ v, map });
+  // honesty: tag the parts where AI wait time is fast-forwarded
+  for (let i = 1; i < map.length; i++) {
+    const rate = (map[i][1] - map[i - 1][1]) / (map[i][0] - map[i - 1][0]);
+    if (rate > 1.6) {
+      const tag = $(`<div class="abs" style="right:14px;top:58px;padding:6px 12px;border-radius:99px;background:rgba(30,29,28,.72);color:#fff;font:600 15px Inter;opacity:0;z-index:5">⏩ sped up ${rate.toFixed(0)}×</div>`, "front");
+      el.appendChild(tag);
+      tl.to(tag, { opacity: 1, duration: 0.12 }, map[i - 1][0]); tl.to(tag, { opacity: 0, duration: 0.12 }, map[i][0] - 0.12);
+    }
+  }
+  el._w = w; el._h = vh; el._v = v;
+  return el;
+}
+// camera inside the window: bring point (ox, oy) (0–1 of the recording) to the centre at scale s
+function zoom(win, t, s, ox, oy, dur = 1.2, ease = EASE) {
+  const W_ = win._w, H_ = win._h;
+  const x = Math.min(0, Math.max(W_ - W_ * s, W_ / 2 - ox * W_ * s)), y = Math.min(0, Math.max(H_ - H_ * s, H_ / 2 - oy * H_ * s));
+  tl.to(win._v, { x, y, scale: s, duration: dur, ease }, t);
+}
+const slideIn = (el, t, from = { y: 1100 }) => { tl.fromTo(el, from, { x: 0, y: 0, duration: 0.95, ease: EASE, immediateRender: true }, t); sfx(t, "whoosh", 0.35); };
+const slideOut = (el, t, to = { y: -1150 }) => { tl.to(el, { ...to, duration: 0.6, ease: "power3.in" }, t); tl.set(el, { display: "none" }, t + 0.62); };
+const typeSfx = (t0, t1) => sfx(t0, "type", 0.45, { dur: t1 - t0 });
+
+
+function build() {
+/* ═══ 1 · HOOK ═══ */
+{
+  const T_you = at("you see your doctor"), T_few = at("a few hours"), T_other = at("the other"), T_own = at("you're on your own");
+  const l1 = kt("If you live with diabetes,", { x: 150, y: 400, size: 112 }); inn(l1, 0.05);
+  outUp(l1, T_you - 0.3);
+  const l2 = kt("you see your doctor", { x: 150, y: 400, size: 112 }); inn(l2, T_you);
+  outUp(l2, T_few - 0.35);
+  const l3 = kt("a few hours a year.", { x: 150, y: 360, size: 150 }); inn(l3, T_few, { sound: "thud", vol: 0.5 });
+  tl.to(face, { left: 1490, top: 60, width: 290, height: 290, duration: 0.9, ease: OUT }, 1.0);
+  tl.set(faceFill, { backgroundColor: "#dcecff" }, 0);
+  sfx(1.0, "pop", 0.6);
+  const bar = $(`<div class="abs" style="left:150px;top:640px;width:1620px;height:110px">
+    <div id="b1" class="abs" style="left:0;top:0;height:110px;width:18px;border-radius:14px;background:#4dacff;transform-origin:bottom"></div>
+    <div id="b2" class="abs" style="left:30px;top:0;height:110px;width:0;border-radius:14px;background:linear-gradient(90deg,#ff7a3d,#ff5a1f)"></div>
+    <div class="abs tag" id="b1t" style="left:0;top:132px;font-size:26px;opacity:0">with your doctor</div>
+    <div class="abs" id="b2t" style="right:0;top:128px;font:800 44px/1 'Plus Jakarta Sans';color:#ad3306;opacity:0"><span id="cnt">0</span> hours on your own</div></div>`);
+  tl.fromTo(bar.querySelector("#b1"), { scaleY: 0 }, { scaleY: 1, duration: 0.5, ease: OUT }, T_few + 0.6);
+  tl.to(bar.querySelector("#b1t"), { opacity: 1, duration: 0.3 }, T_few + 0.7);
+  sfx(T_few + 0.6, "tick", 0.7);
+  tl.to(bar.querySelector("#b2"), { width: 1590, duration: 2.0, ease: OUT }, T_other);
+  tl.to(bar.querySelector("#b2t"), { opacity: 1, duration: 0.3 }, T_other + 0.1);
+  const o = { n: 0 }, cnt = bar.querySelector("#cnt");
+  tl.to(o, { n: 8700, duration: 1.9, ease: OUT, onUpdate: () => (cnt.textContent = Math.round(o.n).toLocaleString("en-US")) }, T_other);
+  sfx(T_other, "whoosh", 0.35);
+  for (let i = 0; i < 12; i++) sfx(T_other + Math.pow(i / 12, 2) * 1.7, "tick", 0.25);
+  outUp(l3, T_own - 0.45);
+  tl.to(bar, { opacity: 0, y: -60, filter: "blur(10px)", duration: 0.4, ease: "power2.in" }, T_own - 0.4);
+  faceTo(T_own - 0.2, { x: 0, y: 0, w: W, h: H, r: 0 }, { dur: 0.9, zoom: 1, fill: "rgba(239,235,228,0)", ring: false });
+  bgTo(T_own + 0.3, "#efebe4", 0.1);
+  CAP_OFF.push([0, T_own - 0.1]);
+}
+
+/* ═══ 2 · PROBLEM ═══ */
+let dot;
+{
+  const T0 = at("you're on your own"), T_form = at("another form"), T_end = at("we think");
+  const clutter = [
+    [170, 150, -6, `<div class="card" style="position:relative;width:300px;padding:24px 26px;font:600 24px/1.7 Inter;color:#474645">☐ Log glucose<br>☐ Log meal<br>☐ Log dose<br>☐ Units?</div>`],
+    [1460, 140, 5, `<div class="card" style="position:relative;width:330px;padding:22px"><div class="tag" style="margin-bottom:12px">Spreadsheet.xlsx</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${Array(20).fill('<div style="height:18px;background:#eceae5;border-radius:4px"></div>').join("")}</div></div>`],
+    [300, 640, 4, `<div class="card" style="position:relative;width:210px;height:120px;display:flex;align-items:center;justify-content:center;gap:12px;font:800 40px 'Plus Jakarta Sans'">🔔<span style="background:#ff5a1f;color:#fff;border-radius:99px;padding:4px 14px;font-size:30px">99+</span></div>`],
+    [1440, 620, -4, `<div class="card" style="position:relative;width:340px;padding:24px;font:600 22px/1.5 Inter;color:#474645"><div class="tag">Form 3 of 7</div><div style="margin:12px 0 6px">Fasting glucose <span style="color:#ff5a1f">*</span></div><div style="height:44px;border:2px solid #ff5a1f;border-radius:12px"></div><div style="color:#ad3306;font-size:18px;margin-top:6px">Required field</div></div>`],
+    [90, 410, 3, `<div class="card" style="position:relative;width:260px;padding:20px 24px;font:700 26px/1.3 'Plus Jakarta Sans';color:#ad3306">Missed dose?<div class="tag" style="margin-top:6px">2 hours ago</div></div>`],
+    [1580, 400, -3, `<div class="card" style="position:relative;width:250px;padding:20px 24px;font:700 24px/1.3 'Plus Jakarta Sans'">mg/dL or mmol/L?</div>`],
+  ];
+  const span = (T_form - 0.3) - (T0 + 0.5);
+  const els = clutter.map(([x, y, r, h], i) => {
+    const el = $(`<div class="abs" style="left:${x}px;top:${y}px;rotate:${r}deg">${h}</div>`, "behind");
+    appear(el, T0 + 0.5 + (i * span) / clutter.length, { sound: "click", vol: 0.55, from: 0.7 });
+    tl.to(el, { y: (i % 2 ? -1 : 1) * 16, duration: 5, ease: "sine.inOut" }, T0 + 0.8 + i * 0.3);
+    return el;
+  });
+  tl.to(els, { left: 940, top: 520, scale: 0.02, duration: 0.6, ease: "power4.in", stagger: 0.03 }, T_form);
+  sfx(T_form, "swoosh", 0.45);
+  dot = $(`<div class="abs" style="left:930px;top:510px;width:60px;height:60px;border-radius:50%;background:#4dacff;transform:scale(0);z-index:25"></div>`, "top");
+  tl.to(dot, { scale: 1, duration: 0.45, ease: OUT }, T_form + 0.55);
+  sfx(T_form + 0.55, "pop", 0.6);
+}
+
+/* ═══ 3 · MEET KIN ═══ */
+{
+  const T0 = at("we think"), T_some = at("someone who"), T_not = at("not a spreadsheet"), T_built = at("so we built"), T_kin = at("kin a diabetes");
+  const T_l = at("listens"), T_r = at("remembers you"), T_d = at("runs on your"), T_end = at("every morning");
+  faceTo(T0 - 0.3, { x: 90, y: 700, w: 290, h: 290, r: 70 }, { dur: 0.9, zoom: 1.75, fill: "#dcecff", ring: true });
+  bgTo(T0, "#f8f6f1", 0.5);
+  tl.to(dot, { top: 170, duration: 0.7, ease: "power3.inOut" }, T0);
+  const a = kt("Someone who knows you,", { x: 960, y: 330, size: 104, align: "center" }); inn(a, T_some - 0.1);
+  const b = $(`<div class="kt" style="left:960px;top:470px;font-size:104px;translate:-50% 0;color:#b9b6b0">${words("not a spreadsheet.")}<div id="strike" class="abs" style="left:0;top:54%;height:10px;width:100%;background:#ff5a1f;border-radius:6px;transform-origin:left;transform:scaleX(0)"></div></div>`);
+  gsap.set(b.querySelectorAll(".w"), { opacity: 0, y: 36, filter: "blur(14px)" });
+  inn(b, T_not - 0.05);
+  tl.to(b.querySelector("#strike"), { scaleX: 1, duration: 0.4, ease: "power3.out" }, T_not + 0.75);
+  sfx(T_not + 0.75, "swoosh", 0.35);
+  outUp(a, T_built - 0.35); outUp(b, T_built - 0.3);
+  tl.to(b.querySelector("#strike"), { opacity: 0, duration: 0.2 }, T_built - 0.25);
+  const mark = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:860px;top:150px;width:200px;transform-origin:50% 100%">`);
+  hidden(mark);
+  tl.to(dot, { scale: 0, duration: 0.2 }, T_built);
+  tl.fromTo(mark, { opacity: 1, scaleX: 0.92, scaleY: 1.08, y: -30 }, { scaleX: 1, scaleY: 1, y: 0, duration: 0.8, ease: OUT, immediateRender: false }, T_built);
+  sfx(T_built, "pop", 0.7);
+  const name = kt("Kin", { x: 960, y: 395, size: 200, align: "center" }); inn(name, T_kin - 0.1, { sound: "thud", vol: 0.45 });
+  const sub = kt("a diabetes companion that", { x: 960, y: 630, size: 46, align: "center", color: "#6b6a67", weight: 700 }); inn(sub, T_kin + 0.4, { sound: null, stagger: 0.05 });
+  const pills = [["listens", "#4dacff", T_l, 560], ["remembers you", "#9a72f0", T_r, 880], ["runs on your device", "#45c37b", T_d, 1270]].map(([t, c, at_, x]) => {
+    const p = $(`<div class="pill" style="left:${x}px;top:740px;translate:-50% 0"><span class="dot" style="background:${c}"></span>${t}</div>`);
+    appear(p, at_, { sound: "click" }); return p;
+  });
+  [mark, ...pills].forEach((e) => vanish(e, T_end - 0.45));
+  outUp(name, T_end - 0.45); outUp(sub, T_end - 0.45);
+  CAP_OFF.push([T0 - 0.2, T_end - 0.1]);
+}
+
+
+/* ═══ 4 · ON-DEVICE (his own Chrome, Gemini Nano running) ═══ */
+{
+  const T0 = at("every morning"), T_br = at("this briefing"), T_gn = at("gemini nano running"), T_fb = at("through firebase"), T_no = at("nothing had"), T_end = at("i don't fill");
+  faceTo(T0 - 0.35, { x: 70, y: 80, w: 470, h: 920, r: 48 }, { dur: 0.9, zoom: 1.45, fill: "#e6f6ec", ring: true });
+  bgTo(T0 - 0.2, "#f1eee8", 0.4);
+  const home = appWin("od-home", 600, 150, 1250, [[T0 - 0.2, 0.3], [T_gn - 0.1, 4.0]], { url: "localhost · recorded in Chrome with Gemini Nano" });
+  slideIn(home, T0 - 0.2, { x: 1400 });
+  zoom(home, T_br - 0.2, 1.9, 0.47, 0.34, 1.3);
+  const set = appWin("od-settings", 600, 150, 1250, [[T_gn - 0.1, 0.2], [T_no - 0.2, 3.9]], { url: "localhost · recorded in Chrome with Gemini Nano" });
+  hidden(set); tl.set(set, { opacity: 1 }, T_gn - 0.1);
+  tl.fromTo(set, { clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(120% at 50% 50%)", duration: 0.8, ease: EASE, immediateRender: false }, T_gn - 0.1);
+  zoom(set, T_gn + 0.4, 1.9, 0.57, 0.72, 1.2);
+  const chat = appWin("od-chat", 600, 150, 1250, [[T_no - 0.2, 0.5], [T_end, 5.8]], { url: "localhost · recorded in Chrome with Gemini Nano" });
+  hidden(chat); tl.set(chat, { opacity: 1 }, T_no - 0.2);
+  tl.fromTo(chat, { clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(120% at 50% 50%)", duration: 0.8, ease: EASE, immediateRender: false }, T_no - 0.2);
+  zoom(chat, T_no + 0.3, 1.7, 0.6, 0.45, 1.4);
+  const badge = $(`<div class="pill" style="left:1500px;top:96px;background:#45c37b;color:#fff;font-size:30px">● On-device</div>`);
+  appear(badge, T_br + 0.4, { sound: "click", vol: 0.9 });
+  const chips = [[`${gemini()} Gemini Nano`, T_gn, 820], [`${flame()} Firebase AI Logic`, T_fb + 0.3, 1180]].map(([h, at_, x]) => { const p = $(`<div class="pill" style="left:${x}px;top:96px;translate:-50% 0">${h}</div>`); appear(p, at_, { sound: "click" }); return p; });
+  [badge, ...chips].forEach((e) => vanish(e, T_end - 0.5));
+  [home, set, chat].forEach((e) => slideOut(e, T_end - 0.45, { x: -1400 }));
+}
+
+/* ═══ 5 · JUST TALK (real chat: types, logs, replies) ═══ */
+{
+  const T0 = at("i don't fill"), T_tell = at("i'll tell kin"), T_met = endOf("my metformin"), T_logs = at("kin logs both"), T_end = at("it doesn't just");
+  faceTo(T0 - 0.35, { x: 1180, y: 0, w: W - 1180, h: H, r: 0 }, { dur: 0.9, zoom: 1.25, fill: "#ece8e1", ring: false });
+  const win = appWin("r2-log", 60, 200, 1080, [[T0 - 0.2, 1.2], [T_tell, 2.5], [T_met, 5.9], [T_met + 0.3, 6.1], [T_logs - 0.1, 10.4], [T_end, 12.8]]);
+  slideIn(win, T0 - 0.2, { x: -1300 });
+  typeSfx(T_tell, T_met);
+  zoom(win, T_tell - 0.3, 1.35, 0.62, 0.86, 0.9);
+  zoom(win, T_met + 0.2, 1.45, 0.64, 0.2, 0.9);
+  const c1 = $(`<div class="pill" style="left:200px;top:90px;background:#e6f6ec;color:#17703c;font-size:27px">${check()} Logged: Glucose 142 mg/dL</div>`);
+  const c2 = $(`<div class="pill" style="left:600px;top:90px;background:#e6f6ec;color:#17703c;font-size:27px">${check()} Logged: Metformin</div>`);
+  appear(c1, T_logs, { sound: "confirm" }); appear(c2, T_logs + 0.45, { sound: "confirm" });
+  vanish(c1, T_end - 0.5); vanish(c2, T_end - 0.45);
+  slideOut(win, T_end - 0.45, { x: -1300 });
+}
+
+/* ═══ 6 · IT ACTS (real: chat books the dentist, calendar shows it) ═══ */
+{
+  const T0 = at("it doesn't just"), T_men = at("when i mention"), T_jake = endOf("dr jake"), T_cal = at("onto my calendar"), T_rem = at("and kin remembers who"), T_end = at("and kin can see");
+  faceTo(T0 - 0.4, { x: 60, y: 760, w: 260, h: 260, r: 130 }, { dur: 0.9, zoom: 1.75, fill: "#ffe6d6", ring: true });
+  bgTo(T0 - 0.2, "#f4f1ea", 0.4);
+  const win = appWin("r3-dentist", 400, 50, 1400, [[T0 - 0.2, 0.4], [T_men, 2.0], [T_jake, 7.0], [T_jake + 0.2, 7.5], [T_cal + 0.1, 11.0], [T_rem - 0.3, 12.9], [T_rem + 0.2, 14.0], [T_end, 17.4]]);
+  slideIn(win, T0 - 0.2);
+  typeSfx(T_men, T_jake);
+  zoom(win, T_men - 0.3, 1.3, 0.62, 0.86, 0.9);
+  zoom(win, T_jake + 0.25, 1.45, 0.66, 0.2, 0.9);
+  zoom(win, T_rem + 0.15, 1.35, 0.28, 0.55, 1.0);
+  const chip = $(`<div class="pill" style="left:440px;top:90px;background:#fff1e6;color:#ad3306;font-size:28px;transform-origin:left center">📅 Added to calendar: Dentist · Dr. Jake, tomorrow 10:30</div>`);
+  appear(chip, T_cal + 0.15, { sound: "confirm" });
+  const mem = $(`<div class="pill" style="left:440px;top:90px;background:#f1ecff;color:#6539c2;font-size:28px;transform-origin:left center">🧠 Remembered: Your dentist is Dr. Jake</div>`);
+  vanish(chip, T_rem - 0.1); appear(mem, T_rem + 0.1, { sound: "click" });
+  vanish(mem, T_end - 0.55);
+  slideOut(win, T_end - 0.5);
+}
+
+/* ═══ 7 · IT CAN SEE (real Scan) ═══ */
+{
+  const T0 = at("and kin can see"), T_ph = at("take a photo"), T_rd = at("gemini reads"), T_str = at("the strength"), T_ask = at("and kin asks"), T_add = at("adds anything"), T_end = at("kin remembers what");
+  wipe(T0 - 0.35, "#1d1c1b", { x: 1650, y: 260 });
+  tl.to("#glow", { opacity: 0, duration: 0.5 }, T0 - 0.3);
+  tl.to("#glow", { opacity: 1, duration: 0.5 }, T_end - 0.2);
+  faceTo(T0 - 0.2, { x: 1600, y: 770, w: 250, h: 250, r: 125 }, { dur: 0.8, zoom: 1.75, fill: "#3a3836", ring: true });
+  const t1 = kt("Kin can see.", { x: 960, y: 420, size: 140, color: "#fff", align: "center" }); inn(t1, T0 + 0.1, { sound: null });
+  outUp(t1, T_ph - 0.4);
+  const win = appWin("r4-scan", 260, 60, 1400, [[T_ph - 0.4, 0.6], [T_ph + 0.3, 2.5], [T_str - 0.1, 5.0], [T_add - 0.15, 6.85], [T_end, 9.5]]);
+  slideIn(win, T_ph - 0.45);
+  zoom(win, T_ph - 0.1, 1.75, 0.555, 0.34, 0.9);
+  sfx(T_ph + 0.3, "shutter", 0.8);
+  sfx(T_rd, "scan", 0.4);
+  const ask = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:30px">✋ Nothing is saved until you confirm</div>`);
+  appear(ask, T_ask, { sound: "click" });
+  sfx(T_add, "click", 0.9);
+  const g = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:30px;background:#e8f3ff;color:#1563b0">${gemini(28)} Gemini reads the label · multimodal</div>`);
+  appear(g, T_rd, { sound: null }); vanish(g, T_ask - 0.3);
+  vanish(ask, T_end - 0.55);
+  slideOut(win, T_end - 0.5);
+}
+
+/* ═══ 8 · IT REMEMBERS (orbit, then a real new chat that still knows her, then the real graph) ═══ */
+{
+  const T0 = at("kin remembers what"), T_rt = at("my routines"), T_fd = at("my food"), T_pp = at("the people"), T_nc = at("a brand new"), T_del = at("delete any"), T_mem = endOf("any memory"), T_end = at("when it matters");
+  wipe(T0 - 0.3, "#f8f6f1");
+  faceTo(T0 - 0.25, { x: 90, y: 375, w: 330, h: 330, r: 165 }, { dur: 0.85, zoom: 1.75, fill: "#f1ecff", ring: true });
+  const cx = 1130, cy = 520;
+  const rings = $(`<div class="abs" style="left:${cx - 380}px;top:${cy - 380}px;width:760px;height:760px"><div class="abs" style="inset:0;border:2px solid #e5e0d8;border-radius:50%"></div><div class="abs" style="inset:170px;border:2px solid #e5e0d8;border-radius:50%"></div></div>`);
+  tl.fromTo(rings, { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: OUT }, T0);
+  const core = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:${cx - 75}px;top:${cy - 92}px;width:150px">`);
+  appear(core, T0 + 0.1, { sound: "pop" });
+  const mems = [["🚶", "Walks after dinner", T_rt, 0], ["🍚", "Rice spikes her afternoons", T_fd, 60], ["🥣", "Likes oatmeal with berries", T_fd + 0.4, 120], ["🦷", "Dentist is Dr. Jake", T_pp, 180], ["📚", "Works as a school librarian", T_pp + 0.5, 240], ["💊", "Takes metformin with food", T_pp + 1.0, 300]];
+  const orbit = { a: 0 };
+  const pills = mems.map(([e, t, at_, ang]) => { const p = $(`<div class="pill" style="left:0;top:0;font-size:26px;padding:12px 20px"><span>${e}</span>${t}</div>`); p.dataset.ang = ang; appear(p, at_, { sound: "click", vol: 0.45 }); return p; });
+  const place = () => pills.forEach((p, i) => { const a = ((+p.dataset.ang + orbit.a) * Math.PI) / 180, r = i % 2 ? 380 : 300; gsap.set(p, { x: cx + Math.cos(a) * r - p.offsetWidth / 2, y: cy + Math.sin(a) * r * 0.82 - 28 }); });
+  tl.to(orbit, { a: 30, duration: T_nc - T0, ease: "none", onUpdate: place }, T0);
+  tl.to([...pills, core], { opacity: 0, scale: 0.7, filter: "blur(8px)", duration: 0.35, ease: "power2.in", stagger: 0.02 }, T_nc - 0.5);
+  tl.to(rings, { scale: 1.6, opacity: 0, duration: 0.7, ease: OUT }, T_nc - 0.45);
+  faceTo(T_nc - 0.5, { x: 1660, y: 40, w: 210, h: 210, r: 105 }, { dur: 0.8, zoom: 1.75, sound: null });
+  const win = appWin("r5-recall", 260, 60, 1400, [[T_nc - 0.4, 0.6], [T_nc + 0.1, 1.0], [T_nc + 1.3, 5.2], [T_nc + 1.8, 9.0], [T_del + 0.4, 11.6], [T_del + 0.6, 12.0], [T_mem + 0.6, 13.6], [T_end, 17.2]]);
+  slideIn(win, T_nc - 0.45);
+  zoom(win, T_nc - 0.2, 1.3, 0.62, 0.86, 0.6);
+  zoom(win, T_nc + 1.4, 1.45, 0.66, 0.2, 0.8);
+  zoom(win, T_del + 0.6, 1.25, 0.55, 0.55, 1.2);
+  const nc = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;background:#2e2d2c;color:#fff;font-size:28px">＋ A brand-new chat still knows her</div>`);
+  appear(nc, T_nc + 0.2, { sound: "click" }); vanish(nc, T_del + 0.3);
+  const sb = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:28px">🧠 Every memory: see it, edit it, delete it</div>`);
+  appear(sb, T_del + 0.7, { sound: "click" }); vanish(sb, T_end - 0.6);
+  tl.to(win, { clipPath: "inset(49.6% 0% 49.6% 0% round 6px)", duration: 0.55, ease: "power4.in" }, T_end - 0.55);
+  tl.set(win, { display: "none" }, T_end + 0.02);
+}
+
+/* ═══ 9 · SAFETY (kinetic, then the real fixed card) ═══ */
+{
+  const T0 = at("when it matters"), T_imp = at("kin doesn't improvise"), T_low = at("a low reading"), T_fx = at("fixed safety"), T_adv = at("written in advance"), T_ai = at("never generated"), T_dg = at("kin never diagnoses"), T_ds = at("it never changes"), T_end = at("daily care");
+  faceTo(T0 - 0.4, { x: 960, y: 540, w: 0, h: 0, r: 0 }, { dur: 0.5, ease: "power3.in", zoom: 1.75, sound: null });
+  bgTo(T0 - 0.3, "#f8f6f1", 0.3);
+  const a = kt("When it matters most,", { x: 960, y: 330, size: 70, color: "#6b6a67", weight: 700, align: "center" }); inn(a, T0 + 0.05, { sound: null, stagger: 0.05 });
+  const b = kt("Kin doesn't improvise.", { x: 960, y: 430, size: 120, align: "center" }); inn(b, T_imp, { sound: "thud", vol: 0.5 });
+  outUp(a, T_low - 0.45); outUp(b, T_low - 0.4);
+  const win = appWin("r6-safety", 260, 60, 1400, [[T_low - 0.3, 1.2], [T_low + 0.8, 3.5], [T_fx - 0.1, 5.0], [T_dg - 0.4, 9.5]]);
+  slideIn(win, T_low - 0.35);
+  typeSfx(T_low - 0.1, T_low + 0.7);
+  zoom(win, T_low - 0.2, 1.3, 0.62, 0.86, 0.6);
+  zoom(win, T_low + 0.8, 1.6, 0.62, 0.4, 0.9);
+  const tags = [["Fixed steps", T_fx, 230], ["Written in advance", T_adv, 300], ["Never generated by AI", T_ai, 370]].map(([t, at_, y]) => {
+    const p = $(`<div class="pill" style="left:120px;top:${y}px;background:#fff1e6;color:#ad3306;font-size:30px;transform-origin:left center;z-index:8">${check("#ad3306")} ${t}</div>`);
+    gsap.set(p, { opacity: 0, scale: 1.25, filter: "blur(6px)" });
+    tl.to(p, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power4.in" }, at_);
+    sfx(at_ + 0.25, "stamp", 0.7); return p;
+  });
+  tags.forEach((p, i) => vanish(p, T_dg - 0.45 + i * 0.03));
+  slideOut(win, T_dg - 0.45);
+  const n1 = kt("Never diagnoses.", { x: 140, y: 250, size: 100 }); inn(n1, T_dg, { sound: "stamp", vol: 0.6 });
+  const n2 = kt("Never changes a dose.", { x: 140, y: 390, size: 100 }); inn(n2, T_ds, { sound: "stamp", vol: 0.6 });
+  tl.set(face, { left: 350, top: 780 }, T_dg - 0.01);
+  faceTo(T_dg, { x: 140, y: 640, w: 420, h: 280, r: 140 }, { dur: 0.8, ease: OUT, zoom: 1.6, fill: "#fff1e6", ring: true, sound: null });
+  outUp(n1, T_end - 0.5); outUp(n2, T_end - 0.45);
+  CAP_OFF.push([T0 - 0.2, T_low - 0.3]);
+  CAP_OFF.push([T_dg - 0.2, T_end - 0.2]);
+}
+
+/* ═══ 10 · KIN'S WORLD (real, recorded at night: the island changes with the time of day) ═══ */
+let world;
+{
+  const T0 = at("daily care"), T_lt = at("so we made"), T_kw = at("kin's world"), T_fl = at("and every healthy"), T_end = at("before a visit");
+  const disc = $(`<div class="abs" style="left:300px;top:730px;width:100px;height:100px;border-radius:50%;background:#1f2a4a;transform:scale(0);z-index:5"></div>`, "behind");
+  tl.to(disc, { scale: 50, duration: 0.85, ease: "power3.inOut" }, T0 - 0.35);
+  tl.set(bg, { backgroundColor: "#1f2a4a" }, T0 + 0.5);
+  tl.set(disc, { display: "none" }, T0 + 0.55);
+  tl.to("#glow", { opacity: 0.25, duration: 0.5 }, T0 - 0.3);
+  sfx(T0 - 0.35, "whoosh", 0.4);
+  faceTo(T0 - 0.3, { x: 1640, y: 790, w: 230, h: 230, r: 115 }, { dur: 0.8, zoom: 1.75, fill: "#2c3a63", ring: true, sound: null });
+  const t1 = kt("Daily care is hard.", { x: 960, y: 420, size: 96, color: "#fff", align: "center" }); inn(t1, T0);
+  const t2 = kt("So we made it lighter.", { x: 960, y: 420, size: 96, color: "#fff", align: "center" });
+  outUp(t1, T_lt - 0.3); inn(t2, T_lt);
+  outUp(t2, T_kw - 0.55);
+  world = appWin("r1-world", 210, 40, 1500, [[T_kw - 0.6, 0.9], [T_kw, 1.5], [T_end, 12.1]]);
+  slideIn(world, T_kw - 0.6);
+  zoom(world, T_kw + 0.9, 1.45, 0.47, 0.6, 2.0, "power2.inOut");
+  tl.to(world._v, { scale: 1.6, x: "-=90", y: "-=60", duration: T_end - T_kw - 3.2, ease: "none" }, T_kw + 2.9);
+  const p = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:30px;z-index:8">🏝️ Your day, as a little island · every healthy step grows a flower</div>`);
+  appear(p, T_kw + 0.4, { sound: "click" });
+  vanish(p, T_end - 0.6);
+  for (let i = 0; i < 6; i++) sfx(T_fl + 0.2 + i * 0.22, "pop", 0.25);
+  faceTo(T_fl + 2.2, { x: 1755, y: 905, w: 0, h: 0, r: 0 }, { dur: 0.5, ease: "power3.in", sound: null });
+}
+
+/* ═══ 11 · READY FOR THE DOCTOR (real Prep with Kin + real summary) ═══ */
+{
+  const T0 = at("before a visit"), T_pr = at("kin prepares"), T_q = at("my questions"), T_wr = at("and writes"), T_op = at("one-page"), T_cl = at("in the cloud"), T_sdk = at("same sdk"), T_end = at("under the hood");
+  tl.to(world, { clipPath: "inset(0% 30% 0% 30% round 22px)", opacity: 0, duration: 0.6, ease: "power3.in" }, T0 - 0.45);
+  tl.set(world, { display: "none" }, T0 + 0.2);
+  bgTo(T0 - 0.2, "#f1eee8", 0.5);
+  tl.to("#glow", { opacity: 1, duration: 0.5 }, T0 - 0.2);
+  faceTo(T0 - 0.1, { x: 1660, y: 40, w: 210, h: 210, r: 105 }, { dur: 0.8, ease: OUT, zoom: 1.75, fill: "#fff3d6", ring: true, sound: null });
+  const win = appWin("r7-prep", 260, 60, 1400, [[T0 - 0.2, 0.6], [T_pr, 1.5], [T_q, 3.0], [T_wr - 0.15, 6.0], [T_wr + 0.2, 6.5], [T_op - 0.2, 8.0], [T_op + 0.3, 9.0], [T_end, 16.3]]);
+  slideIn(win, T0 - 0.2);
+  sfx(T_pr, "click", 0.8);
+  zoom(win, T_pr + 0.2, 1.6, 0.55, 0.36, 1.0);
+  zoom(win, T_wr + 0.25, 1.0, 0.5, 0.5, 0.6);
+  zoom(win, T_op + 0.4, 1.55, 0.55, 0.62, 1.4);
+  const q = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:28px;background:#2e2d2c;color:#fff">📝 Questions to ask, from her own data</div>`);
+  appear(q, T_q, { sound: null }); vanish(q, T_wr - 0.1);
+  const cl = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;font-size:28px;background:#e8f3ff;color:#1563b0">☁️ One-page report · Gemini in the cloud ${gemini(28)} · same SDK</div>`);
+  appear(cl, T_cl - 0.1, { sound: "confirm" }); vanish(cl, T_end - 0.6);
+  tl.to(win, { left: 210, top: 330, width: 500, height: 360, borderRadius: 34, opacity: 0.0, duration: 0.6, ease: EASE }, T_end - 0.5);
+  tl.set(win, { display: "none" }, T_end + 0.12);
+}
+/* ═══ 12 · HOW IT'S BUILT ═══ */
+let dev;
+{
+  const T0 = at("under the hood"), T_fb = at("firebase ai logic's"), T_rn = at("runs everyday"), T_rc = at("reaches for cloud"), T_ac = at("appcheck", at("reaches for cloud")), T_rm = at("remote config"), T_wf = at("goes off"), T_kw = at("kin keeps"), T_end = at("your health data");
+  bgTo(T0 - 0.4, "#f8f6f1", 0.3);
+  faceTo(T0 - 0.4, { x: 1650, y: 820, w: 210, h: 210, r: 105 }, { dur: 0.6, zoom: 1.75, fill: "#e8f3ff", ring: true, sound: null });
+  const head = $(`<div class="abs" style="left:960px;top:80px;translate:-50% 0;display:flex;align-items:center;gap:22px;font:700 34px 'Plus Jakarta Sans';color:#6b6a67">Built with ${flame(56)} Firebase <span style="opacity:.4">+</span> ${gemini(48)} Gemini <span style="opacity:.4">by</span> <img src="${A}assets/google.png" style="height:46px;margin-top:8px"></div>`);
+  tl.fromTo(head, { y: 50, opacity: 0, filter: "blur(10px)" }, { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.7, ease: OUT, immediateRender: true }, T0);
+  dev = $(`<div class="abs" style="left:210px;top:330px;width:500px;height:360px;border-radius:34px;background:#e6f6ec;padding:40px;opacity:0"><div style="font-size:64px">💻</div><div style="font:800 46px 'Plus Jakarta Sans';letter-spacing:-.03em;margin-top:10px">Your device</div><div style="display:flex;align-items:center;gap:10px;font:700 30px 'Plus Jakarta Sans';margin-top:12px">${gemini()} Gemini Nano</div><div class="tag" style="margin-top:16px;color:#17703c;font-size:24px">everyday chat · briefings · offline</div></div>`);
+  tl.set(dev, { opacity: 1 }, T0 + 0.26);
+  const cloud = $(`<div class="abs" style="left:1210px;top:330px;width:500px;height:360px;border-radius:34px;background:#e8f3ff;padding:40px"><div style="font-size:64px">☁️</div><div style="font:800 46px 'Plus Jakarta Sans';letter-spacing:-.03em;margin-top:10px">Cloud</div><div style="display:flex;align-items:center;gap:10px;font:700 30px 'Plus Jakarta Sans';margin-top:12px">${gemini()} Gemini</div><div class="tag" style="margin-top:16px;color:#1563b0;font-size:24px">photos · long reports</div></div>`);
+  appear(cloud, T0 + 0.5, { sound: "pop", vol: 0.5 });
+  const wire = $(`<svg class="abs" style="left:0;top:0" width="1920" height="1080"><path id="wp" d="M710 510 H1210" stroke="#c9c4bb" stroke-width="6" stroke-dasharray="500" stroke-dashoffset="500" fill="none" stroke-linecap="round"/></svg>`, "behind");
+  tl.to(wire.querySelector("#wp"), { strokeDashoffset: 0, duration: 0.6, ease: "power2.inOut" }, T0 + 0.8);
+  const hub = $(`<div class="abs" style="left:960px;top:510px;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 28px;border-radius:28px;background:#fff;box-shadow:0 24px 60px -18px rgba(40,30,20,.35);z-index:2">${flame(60)}<div style="font:800 28px 'Plus Jakarta Sans'">Firebase AI Logic</div><div class="tag" style="font-size:20px">hybrid inference</div></div>`);
+  appear(hub, T_fb, { sound: "thud", vol: 0.45 });
+  const pk = (from, to, at_, c) => { const d = $(`<div class="abs" style="left:${from}px;top:500px;width:22px;height:22px;border-radius:50%;background:${c};box-shadow:0 0 0 8px ${c}33;opacity:0;z-index:3"></div>`); tl.to(d, { opacity: 1, duration: 0.05 }, at_); tl.to(d, { left: to, duration: 0.7, ease: "power2.inOut" }, at_); tl.to(d, { opacity: 0, duration: 0.1 }, at_ + 0.7); sfx(at_, "blip", 0.35); };
+  pk(940, 600, T_rn, "#45c37b"); pk(940, 600, T_rn + 0.9, "#45c37b"); pk(940, 600, T_rn + 1.8, "#45c37b");
+  tl.to(dev, { scale: 1.04, boxShadow: "0 0 0 8px #45c37b55", duration: 0.4, ease: OUT }, T_rn + 0.6);
+  tl.to(dev, { scale: 1, boxShadow: "0 0 0 0px #45c37b00", duration: 0.5 }, T_rc - 0.3);
+  pk(960, 1310, T_rc + 0.2, "#4dacff");
+  tl.to(cloud, { scale: 1.04, boxShadow: "0 0 0 8px #4dacff55", duration: 0.4, ease: OUT }, T_rc + 0.8);
+  tl.to(cloud, { scale: 1, boxShadow: "0 0 0 0px #4dacff00", duration: 0.5 }, T_ac - 0.3);
+  const ac = $(`<div class="pill" style="left:560px;top:800px;font-size:30px">🛡️ App Check <span class="tag" style="font-size:20px">every request</span></div>`);
+  const rc = $(`<div class="pill" style="left:1000px;top:800px;font-size:30px">🎛️ Remote Config <span class="tag" style="font-size:20px">swap models, no update</span></div>`);
+  appear(ac, T_ac, { sound: "click" }); appear(rc, T_rm, { sound: "click" });
+  const sw = $(`<div class="abs" style="left:960px;top:640px;translate:-50% 0;display:flex;align-items:center;gap:16px;padding:14px 22px;border-radius:999px;background:#fff;box-shadow:0 18px 40px -14px rgba(40,30,20,.3);font:700 28px 'Plus Jakarta Sans';z-index:3">Wi-Fi <div id="tr" style="position:relative;width:84px;height:48px;border-radius:24px;background:#45c37b"><div id="kn" class="abs" style="left:40px;top:4px;width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)"></div></div></div>`);
+  appear(sw, T_wf - 1.1, { sound: "pop", vol: 0.4 });
+  tl.to(sw.querySelector("#kn"), { left: 4, duration: 0.25, ease: "power3.inOut" }, T_wf);
+  tl.to(sw.querySelector("#tr"), { backgroundColor: "#c9c4bb", duration: 0.25 }, T_wf);
+  sfx(T_wf, "switch", 1);
+  tl.to(cloud, { filter: "grayscale(1)", opacity: 0.4, duration: 0.4 }, T_wf + 0.2);
+  tl.to(wire.querySelector("#wp"), { attr: { "stroke-dasharray": "14 18" }, opacity: 0.5, duration: 0.3 }, T_wf + 0.2);
+  const ok = $(`<div class="pill" style="left:960px;top:20px;translate:-50% 0;background:#45c37b;color:#fff;font-size:30px;z-index:9">${check("#fff")} Offline: Kin keeps working on the device</div>`);
+  [head, cloud, hub, ac, rc, sw, wire].forEach((e) => tl.to(e, { opacity: 0, duration: 0.3 }, T_wf + 0.5));
+  tl.to(dev, { opacity: 0, duration: 0.3 }, T_wf + 0.5);
+  faceTo(T_wf + 0.4, { x: 1660, y: 40, w: 210, h: 210, r: 105 }, { dur: 0.6, zoom: 1.75, sound: null });
+  const off = appWin("r8-offline", 260, 60, 1400, [[T_wf + 0.3, 0.3], [T_kw, 3.5], [T_kw + 1.0, 6.0], [T_kw + 1.6, 7.0], [T_end - 0.4, 9.5]]);
+  slideIn(off, T_wf + 0.3);
+  typeSfx(T_kw, T_kw + 1.0);
+  zoom(off, T_wf + 0.8, 1.3, 0.62, 0.8, 0.8);
+  zoom(off, T_kw + 1.1, 1.45, 0.62, 0.2, 0.8);
+  appear(ok, T_kw, { sound: "confirm" });
+  tl.to(dev, { scale: 1.05, boxShadow: "0 0 0 10px #45c37b66", duration: 0.4, ease: OUT }, T_kw);
+  vanish(ok, T_end - 0.6);
+  tl.to(off, { left: 210, top: 330, width: 500, height: 360, borderRadius: 34, duration: 0.5, ease: EASE }, T_end - 0.9);
+  tl.set(off, { display: "none" }, T_end - 0.38);
+  // the offline window becomes his frame
+  tl.set(face, { left: 210, top: 330, width: 500, height: 360, borderRadius: "34px", boxShadow: NORING }, T_end - 0.38);
+  tl.set(faceFill, { backgroundColor: "#e6f6ec" }, T_end - 0.38);
+  tl.set(fv, { scale: 1.6 }, T_end - 0.38);
+}
+
+/* ═══ 13 · CLOSE ═══ */
+{
+  const T0 = at("your health data"), T_acc = at("no account"), T_srv = at("no server"), T_free = at("kin is free"), T_prv = at("private by default"), T_sm = at("and smarter"), T_kin = at("kin your health"), T_try = at("try today"), END = media.length ? 0 : 0;
+  bgTo(T0 - 0.3, "#f1eee8", 0.5);
+  faceTo(T0 - 0.3, { x: 0, y: 0, w: 1060, h: H, r: 0 }, { dur: 0.95, zoom: 1.0, fill: "rgba(236,232,225,1)", sound: "whoosh" });
+  const items = [["🔒", "Stays in your browser", T0 + 0.3], ["👤", "No account", T_acc], ["🗄️", "No server copy", T_srv], ["💸", "Free to run", T_free], ["🛡️", "Private by default", T_prv], ["✨", "Smarter when it needs to be", T_sm]];
+  const ps = items.map(([e, t, at_], i) => { const p = $(`<div class="pill" style="left:1130px;top:${150 + i * 120}px;font-size:36px;padding:18px 28px;transform-origin:left center"><span>${e}</span>${t}</div>`); appear(p, at_, { sound: "click", vol: 0.55 }); return p; });
+  ps.forEach((p, i) => vanish(p, T_kin - 0.6 + i * 0.03));
+  sfx(T_kin - 2.4, "riser", 0.45, { endAt: T_kin });
+  const logo = $(`<img class="abs" src="${A}assets/kin-mark.png" style="left:1150px;top:250px;width:120px;transform-origin:50% 100%;opacity:0">`);
+  tl.fromTo(logo, { opacity: 0, scaleX: 0.9, scaleY: 1.1, y: -40, filter: "blur(10px)" }, { opacity: 1, scaleX: 1, scaleY: 1, y: 0, filter: "blur(0px)", duration: 0.8, ease: OUT, immediateRender: false }, T_kin);
+  sfx(T_kin, "thud", 0.6);
+  const k = kt("Kin", { x: 1290, y: 240, size: 150 }); inn(k, T_kin + 0.1, { sound: null });
+  const tag = kt("Your health, remembered.", { x: 1150, y: 450, size: 58 }); inn(tag, T_kin + 0.35, { sound: null });
+  const url = $(`<div class="pill" style="left:1150px;top:600px;font-size:40px;padding:20px 30px;background:#2e2d2c;color:#fff;transform-origin:left center"><span id="u"></span><span class="dot" style="background:#4dacff;margin-left:6px"></span></div>`);
+  appear(url, T_try - 0.1, { sound: "pop", vol: 0.5 });
+  typeText(url.querySelector("#u"), "kin.kopontech.com", T_try + 0.1, T_try + 1.3);
+  const built = $(`<div class="abs" style="left:1150px;top:760px;display:flex;align-items:center;gap:14px;font:600 26px Inter;color:#6b6a67;opacity:0">Built with ${flame(38)} Firebase AI Logic + ${gemini()} Gemini</div>`);
+  tl.to(built, { opacity: 1, duration: 0.8 }, T_try + 1.0);
+  CAP_OFF.push([T_kin - 0.1, 999]);
+  tl.to({}, { duration: 0.01 }, 156.6);
+}
+}
+
+/* ═══ captions: one phrase at a time, words fade up as he says them ═══ */
+function captions() {
+  const chunks = []; let cur = [];
+  WORDS.forEach((w, i) => {
+    cur.push(w); const next = WORDS[i + 1];
+    if (/[.,?!]$/.test(w[2]) || cur.length >= 5 || !next || next[0] - w[1] > 0.4) { chunks.push(cur); cur = []; }
+  });
+  const box = document.getElementById("caps");
+  let prevOut = -1;
+  chunks.forEach((c, i) => {
+    const t0 = Math.max(c[0][0] - 0.06, prevOut + 0.02);
+    if (CAP_OFF.some(([a, b]) => t0 >= a && t0 < b)) return;
+    const el = document.createElement("div"); el.className = "chunk";
+    el.innerHTML = c.map((w) => `<span class="w">${w[2]}</span>`).join(" ");
+    box.appendChild(el);
+    const spans = el.querySelectorAll(".w");
+    gsap.set(el, { opacity: 0 }); gsap.set(spans, { opacity: 0.18 });
+    const next = chunks[i + 1] ? chunks[i + 1][0][0] : 1e9;
+    const out = Math.max(t0 + 0.4, Math.min(next - 0.1, c[c.length - 1][1] + 0.45));
+    tl.fromTo(el, { opacity: 0, y: 14, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.18, ease: "power2.out", immediateRender: false }, t0);
+    c.forEach((w, j) => tl.fromTo(spans[j], { opacity: 0.18 }, { opacity: 1, duration: 0.12, immediateRender: false }, Math.max(t0, w[0] - 0.03)));
+    tl.fromTo(el, { opacity: 1 }, { opacity: 0, y: -10, duration: 0.1, ease: "power2.in", immediateRender: false }, out);
+    prevOut = out + 0.1;
+  });
+}
+
+/* ═══ seek API ═══ */
+const seekVideo = (v, t) => new Promise((res) => {
+  t = Math.max(0, Math.min(t, (v.duration || 1) - 0.04));
+  if (Math.abs(v.currentTime - t) < 0.001 && v.readyState >= 2) return res();
+  const done = () => { v.removeEventListener("seeked", done); res(); };
+  v.addEventListener("seeked", done); v.currentTime = t;
+});
+window.__promo = { duration: 157, cues, ready: false, async seek(t) {
+  tl.seek(t, false);
+  const jobs = [seekVideo(fv, t)];
+  for (const m of media) {
+    if (m.map) {
+      const mp = m.map; if (t < mp[0][0] - 0.3 || t > mp[mp.length - 1][0] + 1.5) continue;
+      let c = mp[0][1];
+      for (let i = 1; i < mp.length; i++) { if (t <= mp[i][0]) { const [a0, c0] = mp[i - 1], [a1, c1] = mp[i]; c = c0 + (c1 - c0) * Math.max(0, Math.min(1, (t - a0) / (a1 - a0))); break; } c = mp[i][1]; }
+      if (t < mp[0][0]) c = mp[0][1];
+      jobs.push(seekVideo(m.v, c));
+    } else if (t >= m.start - 0.1 && t <= m.start + 30) jobs.push(seekVideo(m.v, m.from + Math.max(0, t - m.start)));
+  }
+  await Promise.all(jobs);
+} };
+fetch(A3 + "words.json").then((r) => r.json()).then((ws) => {
+  WORDS = ws; build(); captions();
+  window.__promo.duration = tl.duration();
+  const vids = [fv, ...media.map((m) => m.v)];
+  const imgs = [...document.querySelectorAll("img")].map((i) => i.complete ? 0 : new Promise((r) => (i.onload = i.onerror = r)));
+  Promise.all([document.fonts.ready, ...imgs, ...vids.map((v) => new Promise((r) => (v.readyState >= 2 ? r() : v.addEventListener("loadeddata", r, { once: true }))))])
+    .then(() => window.__promo.seek(0)).then(() => (window.__promo.ready = true));
+});
+</script></body></html>
