@@ -27,7 +27,6 @@ export function Summary({ onBack }: { onBack: () => void }) {
   const [days, setDays] = useState(14);
   const [sections, setSections] = useState<ReportSection[]>([]);
   const [source, setSource] = useState<Source | null>(null);
-  const [short, setShort] = useState(false);
   const [busy, setBusy] = useState(false);
   const [generatedAt, setGeneratedAt] = useState(0);
   const last = useLiveQuery(() => db.reports.orderBy("createdAt").reverse().first(), []);
@@ -43,7 +42,6 @@ export function Summary({ onBack }: { onBack: () => void }) {
     });
     setSections(r.sections);
     setSource(r.source);
-    setShort(!!r.short);
     setGeneratedAt(Date.now());
     setBusy(false);
   };

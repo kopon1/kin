@@ -64,14 +64,23 @@ export function Tour() {
     };
   }, []);
 
+  const next = () => {
+    if (i == null) return;
+    if (i < steps.length - 1) setI(i + 1);
+    else {
+      close();
+      setTimeout(() => kinReact("celebrate", "You're all set!"), 250);
+    }
+  };
+
   // follow the target (scroll, resize, layout changes)
   useLayoutEffect(() => {
     if (i == null) return;
     const el = document.querySelector<HTMLElement>(`[data-tour="${steps[i].target}"]`);
     if (!el) {
-      if (i < steps.length - 1) setI(i + 1);
-      else close();
-      return;
+      // target not on screen (e.g. a hidden card): skip this step on the next frame
+      const t = requestAnimationFrame(() => (i < steps.length - 1 ? setI(i + 1) : close()));
+      return () => cancelAnimationFrame(t);
     }
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     let raf = 0;
@@ -97,14 +106,7 @@ export function Tour() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const next = () => {
-    if (i == null) return;
-    if (i < steps.length - 1) setI(i + 1);
-    else {
-      close();
-      setTimeout(() => kinReact("celebrate", "You're all set!"), 250);
-    }
-  };
+
 
   if (typeof document === "undefined") return null;
   const last = i === steps.length - 1;

@@ -435,7 +435,9 @@ export function Kin({
   // ── One-shot reactions (success, celebrate, oops, sad, love, surprise) ───
   // Layered on the .k-squish group and the face, so the mood loop keeps running underneath.
   const moodRef = useRef(mood);
-  moodRef.current = mood;
+  useEffect(() => {
+    moodRef.current = mood;
+  }, [mood]);
   const reactTl = useRef<gsap.core.Timeline | null>(null);
   const play = useCallback((kind: KinReaction) => {
     const s = scope.current;

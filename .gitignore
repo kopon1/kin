@@ -51,3 +51,8 @@ docs/reference-shots/
 
 # promo pack zip (rebuild with scripts/promo-pack.mjs)
 docs/brand/kin-promo-pack.zip
+
+# raw and rendered video files (large, local only)
+video/raw/
+video/graphics/
+video/build/

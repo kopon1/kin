@@ -30,7 +30,7 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
     fn();
   };
   const items = [
-    { icon: <UserRound size={17} />, label: "Edit profile", sub: "Name, units, targets", on: () => { (window as { __kinEditProfile?: boolean }).__kinEditProfile = true; nav.setTab("you"); } },
+    { icon: <UserRound size={17} />, label: "Edit profile", sub: "Name, units, targets", on: () => { sessionStorage.setItem("kin-edit-profile", "1"); nav.setTab("you"); } },
     { icon: <Settings size={17} />, label: "Settings", sub: "AI mode, reminders, data", on: () => nav.setTab("you") },
     { icon: <Brain size={17} />, label: "What Kin remembers", sub: "See, edit, delete", on: () => nav.open({ name: "memory" }) },
     { icon: <Map size={17} />, label: "Kin's world", sub: "Your day as a little place", on: () => window.dispatchEvent(new Event("kin:view-world")) },

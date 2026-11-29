@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { useProfile } from "@/lib/hooks";
+import { useNow, useProfile } from "@/lib/hooks";
 import { DAY, fmtTime, relDay } from "@/lib/time";
 import type { LogEntry } from "@/lib/types";
 import { glucoseStatsFrom } from "@/lib/stats";
@@ -24,7 +24,8 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const hi = profile?.targetHigh ?? 180;
   const [days, setDays] = useState<(typeof RANGES)[number]>(14);
   const [adding, setAdding] = useState(false);
-  const since = Date.now() - days * DAY;
+  const now = useNow();
+  const since = now - days * DAY;
   const all = useLiveQuery(() => db.logs.where("at").above(since - days * DAY).filter((l) => l.type === "glucose" && typeof l.value === "number").sortBy("at"), [days], [] as LogEntry[]);
   const logs = all.filter((l) => l.at >= since);
   const s = glucoseStatsFrom(logs, lo, hi);
@@ -32,14 +33,12 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const [hover, setHover] = useState<number | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
 
-  const byCtx = useMemo(() => {
-    const m = new Map<string, number[]>();
-    for (const l of logs) {
-      const k = l.context ?? "random";
-      m.set(k, [...(m.get(k) ?? []), l.value!]);
-    }
-    return [...m.entries()].map(([k, v]) => ({ k, avg: Math.round(v.reduce((a, b) => a + b, 0) / v.length), n: v.length })).sort((a, b) => b.n - a.n);
-  }, [logs]);
+  const ctxMap = new Map<string, number[]>();
+  for (const l of logs) {
+    const k = l.context ?? "random";
+    ctxMap.set(k, [...(ctxMap.get(k) ?? []), l.value!]);
+  }
+  const byCtx = [...ctxMap.entries()].map(([k, v]) => ({ k, avg: Math.round(v.reduce((a, b) => a + b, 0) / v.length), n: v.length })).sort((a, b) => b.n - a.n);
 
   // chart geometry
   const W = 640, H = 220, PL = 40, PR = 20, PT = 10, PB = 22;

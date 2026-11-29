@@ -17,7 +17,6 @@ import { SourceBadge } from "@/components/ui/SourceBadge";
 import { TIRRing, Progress } from "../Ring";
 import { SafetyCard } from "../SafetyCard";
 import { markDose, undoDose, addWater, removeLastWater } from "../actions";
-import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import { World } from "../World";
 import { AvatarMenu } from "../AvatarMenu";
 import { NotificationBell } from "../NotificationBell";
@@ -49,6 +48,13 @@ export function Home({ nav }: { nav: Nav }) {
   const [briefLoading, setBriefLoading] = useState(false);
   const [logging, setLogging] = useState(false);
   const [view, setViewState] = useState<"cards" | "world">(() => (typeof localStorage !== "undefined" && localStorage.getItem("kin-home-view") === "world" ? "world" : "cards"));
+
+  const setView = (v: "cards" | "world") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("kin-home-view", v);
+    } catch {}
+  };
   useEffect(() => {
     const toCards = () => setViewState("cards");
     const toWorld = () => setView("world");
@@ -59,12 +65,6 @@ export function Home({ nav }: { nav: Nav }) {
       window.removeEventListener("kin:view-world", toWorld);
     };
   }, []);
-  const setView = (v: "cards" | "world") => {
-    setViewState(v);
-    try {
-      localStorage.setItem("kin-home-view", v);
-    } catch {}
-  };
 
   useEffect(() => {
     let alive = true;

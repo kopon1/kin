@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, CalendarDays, Droplets, HeartPulse, Pill, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
+import { useNow } from "@/lib/hooks";
 import { DAY, fmtTime, relDay, startOfDay } from "@/lib/time";
 import { doseSlotsFor } from "@/lib/stats";
 import type { Nudge } from "@/lib/types";
@@ -24,6 +25,8 @@ export function NotificationBell({ nav }: { nav: Nav }) {
   const ref = useRef<HTMLDivElement>(null);
   const items = useLiveQuery(() => db.nudges.where("firedAt").above(Date.now() - 3 * DAY).reverse().sortBy("firedAt"), [], [] as Nudge[]);
   const unread = items.filter((n) => !n.read).length;
+  const now = useNow();
+  const today = startOfDay(now);
 
   useEffect(() => {
     if (!open) return;
@@ -44,8 +47,8 @@ export function NotificationBell({ nav }: { nav: Nav }) {
     setOpen(false);
     if (n.kind === "med") {
       const meds = await db.meds.filter((m) => m.active).toArray();
-      const logs = await db.logs.where("at").above(Date.now() - DAY).toArray();
-      const slot = doseSlotsFor(Date.now(), meds, logs).find((s) => s.med.id === n.medId && (s.status === "due" || s.status === "missed"));
+      const logs = await db.logs.where("at").above(now - DAY).toArray();
+      const slot = doseSlotsFor(now, meds, logs).find((s) => s.med.id === n.medId && (s.status === "due" || s.status === "missed"));
       if (slot) await markDose(slot);
       else nav.setTab("meds");
     } else if (n.kind === "water") await addWater(250);
@@ -54,8 +57,8 @@ export function NotificationBell({ nav }: { nav: Nav }) {
   };
   // actions only make sense for today's reminders (yesterday's dose can't be "marked taken" now)
   const actLabel = (n: Nudge) =>
-    n.firedAt < startOfDay() && n.kind !== "appointment" ? null : n.kind === "med" ? "Mark taken" : n.kind === "water" ? "+ Glass" : n.kind === "checkin" ? "Check in" : n.kind === "appointment" ? "Open" : null;
-  const today = startOfDay();
+    n.firedAt < today && n.kind !== "appointment" ? null : n.kind === "med" ? "Mark taken" : n.kind === "water" ? "+ Glass" : n.kind === "checkin" ? "Check in" : n.kind === "appointment" ? "Open" : null;
+
 
   return (
     <div ref={ref} className="relative">

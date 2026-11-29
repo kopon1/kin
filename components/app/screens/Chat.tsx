@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
-import { db, patchSettings } from "@/lib/db";
+import { db } from "@/lib/db";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
 import { aiAvailability, noDashes } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";

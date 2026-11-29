@@ -52,13 +52,15 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
   const [avail, setAvail] = useState<Awaited<ReturnType<typeof aiAvailability>> | null>(null);
   const [dl, setDl] = useState<number | null>(null);
   const [aiMsg, setAiMsg] = useState("");
-  const [editProfile, setEditProfile] = useState(() => {
-    if (typeof window !== "undefined" && (window as { __kinEditProfile?: boolean }).__kinEditProfile) {
-      (window as { __kinEditProfile?: boolean }).__kinEditProfile = false;
-      return true;
-    }
-    return false;
-  });
+  const [editProfile, setEditProfile] = useState(false);
+  // opened from the avatar menu's "Edit profile": wait one frame so the sheet layer exists
+  const [wantEdit] = useState(() => typeof sessionStorage !== "undefined" && sessionStorage.getItem("kin-edit-profile") === "1");
+  useEffect(() => {
+    if (!wantEdit) return;
+    sessionStorage.removeItem("kin-edit-profile");
+    const t = requestAnimationFrame(() => setEditProfile(true));
+    return () => cancelAnimationFrame(t);
+  }, [wantEdit]);
   const [suggestions, setSuggestions] = useState<Omit<Reminder, "id">[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** Bottom sheet in a narrow column; a centred dialog when the container is wide. */
@@ -19,11 +19,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   // Render into the app shell's overlay layer so the backdrop always covers the whole app,
   // even when the page underneath is scrolled.
-  // find the layer synchronously so the very first frame already renders in the right place
-  const [layer, setLayer] = useState<HTMLElement | null>(() => (typeof document !== "undefined" ? document.getElementById("kin-layer") : null));
-  useEffect(() => {
-    if (!layer) setLayer(document.getElementById("kin-layer"));
-  }, [layer]);
+  // render into the app shell's overlay layer (sheets open after the app has mounted)
+  const layer = typeof document !== "undefined" ? document.getElementById("kin-layer") : null;
   // wide container → centred dialog that fades and scales in; narrow → bottom sheet that slides up
   const wide = (layer?.clientWidth ?? 0) >= 672;
   const tree = (

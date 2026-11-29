@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
 import { Droplets, Minus, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { useProfile } from "@/lib/hooks";
+import { useNow, useProfile } from "@/lib/hooks";
 import { DAY, fmtTime, startOfDay } from "@/lib/time";
 import type { LogEntry } from "@/lib/types";
 import { IconCircle } from "@/components/ui/IconCircle";
@@ -16,7 +16,7 @@ const AMOUNTS = [150, 250, 500];
 export function Water({ onBack }: { onBack: () => void }) {
   const profile = useProfile();
   const goal = profile?.waterGoalMl ?? 2000;
-  const now = Date.now();
+  const now = useNow();
   const today = startOfDay(now);
   const logs = useLiveQuery(() => db.logs.where("at").above(today - 6 * DAY).filter((l) => l.type === "water").sortBy("at"), [today], [] as LogEntry[]);
   const [step, setStep] = useState(250);

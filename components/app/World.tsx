@@ -67,18 +67,19 @@ export function World({ nav, onLog }: { nav: Nav; onLog: () => void }) {
   const checkin = useLiveQuery(() => db.checkins.where("date").equals(dayKey()).first(), []);
   const [open, setOpen] = useState<Who | null>(null);
   const [plantColor, setPlantColor] = useState<string | null>(null);
-  const [planted, setPlanted] = useState<{ x: number; y: number; c: string; at: number }[]>([]);
+  const [planted, setPlanted] = useState<{ x: number; y: number; c: string; at: number }[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("kin-garden") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
   const [tip, setTip] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number; cw: number; ch: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const islandPath = useRef<SVGPathElement>(null);
   const wander = useRef<Partial<Record<Who, gsap.core.Timeline>>>({});
 
-  useEffect(() => {
-    try {
-      setPlanted(JSON.parse(localStorage.getItem("kin-garden") ?? "[]"));
-    } catch {}
-  }, []);
   const savePlanted = (p: typeof planted) => {
     setPlanted(p);
     try {
