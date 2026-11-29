@@ -7,7 +7,7 @@ Built for **#BuildHybridAI 2026** with **Firebase AI Logic hybrid inference** (G
 
 > ⚠️ **Kin is not medical advice.** It doesn't diagnose and never changes medication doses. Always follow your care team.
 
-- Live demo: https://kin-health-companion.web.app (try the app with the demo patient: https://kin-health-companion.web.app/app/?demo=1)
+- Live demo: https://kin.kopontech.com (demo patient: https://kin.kopontech.com/app/?demo=1, mirror: https://kin-health-companion.web.app)
 - Video: _add your YouTube link_
 
 ## Features
