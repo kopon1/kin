@@ -149,6 +149,14 @@ svg.lucide[stroke-width="2"] {
   border-radius: 12px;
 }
 
+/* Text fields: no browser outline. The caret plus a soft white fill and hairline edge show focus. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable]:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--butter);
   color: var(--ink);

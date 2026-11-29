@@ -3,7 +3,7 @@ import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 const base =
-  "w-full rounded-[16px] bg-bg-soft px-4 h-12 text-[16px] text-ink placeholder:text-ink-soft/70 ring-1 ring-transparent focus:ring-blue-ink focus:bg-white outline-none transition";
+  "w-full rounded-[16px] bg-bg-soft px-4 h-12 text-[16px] text-ink placeholder:text-ink-soft/70 ring-1 ring-transparent focus:ring-ink/15 focus:bg-white outline-none transition";
 
 export function Field({
   label,

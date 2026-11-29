@@ -265,7 +265,7 @@ async function recordInference(source: Source, ms: number, kind: string) {
 }
 
 /** Stream text through Firebase AI Logic (hybrid). Throws NoAIError when no model can run (callers use rules). */
-/** House style: no em dashes (or spaced en dashes) in anything Kin says. Models, especially
+/** House style: no em dashes (or spaced en dashes) and no runs of blank lines in anything Kin says. Models, especially
  *  Gemini Nano, don't reliably follow that instruction, so it's enforced on the text itself. */
 export function noDashes(t: string) {
   return t
@@ -274,7 +274,9 @@ export function noDashes(t: string) {
     .replace(/\s+–\s+/g, ", ")
     .replace(/,\s*([,.!?;:])/g, "$1")
     .replace(/^,\s*/gm, "")
-    .replace(/,\s*$/gm, "");
+    .replace(/,\s*$/gm, "")
+    .replace(/[ \t]+$/gm, "") // trailing spaces
+    .replace(/\n{3,}/g, "\n\n"); // Nano often emits several blank lines between paragraphs
 }
 
 export async function generateText(opts: {

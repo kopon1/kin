@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, SquarePen } from "lucide-react";
 import { db, patchSettings } from "@/lib/db";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
-import { aiAvailability } from "@/lib/ai";
+import { aiAvailability, noDashes } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";
 import type { Message } from "@/lib/types";
 import { fmtTime, relDay } from "@/lib/time";
@@ -197,7 +197,7 @@ export function Chat({ pending, onPendingUsed }: { pending?: string | null; onPe
             }
           }}
           placeholder="Tell Kin a reading, meal or feeling…"
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] bg-bg-soft px-4 py-2.5 text-[16px] leading-[1.4] outline-none focus:ring-2 focus:ring-blue-ink"
+          className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] bg-bg-soft px-4 py-2.5 text-[16px] leading-[1.4] outline-none ring-1 ring-transparent transition focus:bg-white focus:ring-ink/15"
         />
         <button
           type="submit"
@@ -234,7 +234,7 @@ function Bubble({ m }: { m: Message }) {
           )}
         >
           {m.proactive && <span className="mb-0.5 block text-[12px] font-semibold text-blue-ink">Kin spoke first</span>}
-          {m.text}
+          {user ? m.text : noDashes(m.text)}
         </div>
         {!user && m.safety && <SafetyCard alert={m.safety === "low" ? LOW_ALERT : urgentAlert("")} className="mt-2" />}
         <div className={cn("mt-1 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft", user && "justify-end")}>
