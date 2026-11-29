@@ -19,8 +19,13 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   // Render into the app shell's overlay layer so the backdrop always covers the whole app,
   // even when the page underneath is scrolled.
-  const [layer, setLayer] = useState<HTMLElement | null>(null);
-  useEffect(() => setLayer(document.getElementById("kin-layer")), []);
+  // find the layer synchronously so the very first frame already renders in the right place
+  const [layer, setLayer] = useState<HTMLElement | null>(() => (typeof document !== "undefined" ? document.getElementById("kin-layer") : null));
+  useEffect(() => {
+    if (!layer) setLayer(document.getElementById("kin-layer"));
+  }, [layer]);
+  // wide container → centred dialog that fades and scales in; narrow → bottom sheet that slides up
+  const wide = (layer?.clientWidth ?? 0) >= 672;
   const tree = (
     <AnimatePresence>
       {open && (
@@ -31,6 +36,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
             onClick={onClose}
           />
           <motion.div
@@ -40,10 +46,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             aria-modal="true"
             aria-label={title}
             className="relative max-h-[88%] overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-8 outline-none @2xl:w-full @2xl:max-w-[540px] @2xl:rounded-[28px] @2xl:px-7 @2xl:pt-6 @2xl:shadow-[0_30px_80px_rgba(0,0,0,0.18)]"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 32, stiffness: 340 }}
+            initial={wide ? { opacity: 0, scale: 0.96, y: 12 } : { y: "100%" }}
+            animate={wide ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
+            exit={wide ? { opacity: 0, scale: 0.97, y: 8 } : { y: "100%" }}
+            transition={wide ? { type: "spring", damping: 30, stiffness: 380, mass: 0.8 } : { type: "spring", damping: 32, stiffness: 340 }}
           >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line @2xl:hidden" />
             <div className="mb-4 flex items-center justify-between">

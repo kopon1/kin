@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Bell, Brain, ChevronRight, Cpu, Download, FileText, HeartPulse, ListChecks, Lock, RotateCcw, Upload, UserRound, Sparkles } from "lucide-react";
 import { db, exportAll, importAll, patchSettings, resetAll } from "@/lib/db";
 import { seedDemo } from "@/lib/demo";
-import { aiAvailability, initializeDeviceModel, firebaseConfigured, DEVICE_UNAVAILABLE_HINT } from "@/lib/ai";
+import { aiAvailability, deviceHint, firebaseConfigured, initializeDeviceModel, isBrave } from "@/lib/ai";
 import { suggestReminders } from "@/lib/reminders";
 import { useProfile, useSettings } from "@/lib/hooks";
 import type { AIMode, Profile, Reminder } from "@/lib/types";
@@ -52,7 +52,13 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
   const [avail, setAvail] = useState<Awaited<ReturnType<typeof aiAvailability>> | null>(null);
   const [dl, setDl] = useState<number | null>(null);
   const [aiMsg, setAiMsg] = useState("");
-  const [editProfile, setEditProfile] = useState(false);
+  const [editProfile, setEditProfile] = useState(() => {
+    if (typeof window !== "undefined" && (window as { __kinEditProfile?: boolean }).__kinEditProfile) {
+      (window as { __kinEditProfile?: boolean }).__kinEditProfile = false;
+      return true;
+    }
+    return false;
+  });
   const [suggestions, setSuggestions] = useState<Omit<Reminder, "id">[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -108,7 +114,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
                 <div>
                   <p className="text-[14.5px] font-medium">On-device AI</p>
                   <p className="text-[12.5px] text-ink-soft">
-                    {dl != null ? `Downloading Gemini Nano… ${Math.round(dl * 100)}% (keep this tab open)` : avail?.device === "available" ? "Ready · Gemini Nano" : avail?.device === "downloadable" ? "Ready to download" : avail?.device === "downloading" ? "Downloading…" : avail?.device === "unavailable" ? "Unavailable: needs ~22 GB free disk" : "Needs Chrome 139+ with the Prompt API flag"}
+                    {dl != null ? `Downloading Gemini Nano… ${Math.round(dl * 100)}% (keep this tab open)` : avail?.device === "available" ? "Ready · Gemini Nano" : avail?.device === "downloadable" ? "Ready to download" : avail?.device === "downloading" ? "Downloading…" : avail?.device === "unavailable" ? (isBrave() ? "Not available in Brave · open Kin in Chrome" : "Unavailable: needs ~22 GB free disk") : "Needs Chrome 139+ with the Prompt API flag"}
                   </p>
                 </div>
               </div>
@@ -120,7 +126,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
                   setDl(0);
                   try {
                     const s = await initializeDeviceModel((p) => setDl(p));
-                    setAiMsg(s === "available" ? "On-device AI is on." : s === "unavailable" ? DEVICE_UNAVAILABLE_HINT : s === "unsupported" ? "This browser has no Prompt API. Use Chrome 139+ with the flag on." : `Status: ${s}`);
+                    setAiMsg(s === "available" ? "On-device AI is on." : s === "unavailable" ? deviceHint() : s === "unsupported" ? (isBrave() ? deviceHint() : "This browser has no Prompt API. Use Chrome 139+ with the flag on.") : `Status: ${s}`);
                   } catch (e) {
                     setAiMsg("Couldn't start the model: " + (e as Error).message);
                   }

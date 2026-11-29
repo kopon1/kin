@@ -73,6 +73,12 @@ export async function deviceStatus(): Promise<DeviceStatus> {
 }
 
 /** Plain-language reason shown when Chrome says the on-device model can't run. */
+export const isBrave = () => typeof navigator !== "undefined" && "brave" in navigator;
+/** Why on-device AI isn't available, worded for the browser the person is actually using. */
+export const deviceHint = () =>
+  isBrave()
+    ? "Brave doesn't include Gemini Nano, so on-device AI only works in Google Chrome. Kin uses the cloud (or its offline rules) here instead."
+    : DEVICE_UNAVAILABLE_HINT;
 export const DEVICE_UNAVAILABLE_HINT =
   "Chrome can't run Gemini Nano here. It needs about 22 GB of free disk space, 16 GB of RAM or a 4 GB GPU, and the Prompt API flag. Kin will use the cloud or its offline rules instead.";
 

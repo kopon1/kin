@@ -107,6 +107,7 @@ export function Tour() {
   };
 
   if (typeof document === "undefined") return null;
+  const last = i === steps.length - 1;
   const PAD = 10;
   const hole = rect && { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 };
   const CARD_W = Math.min(340, vw - 24);
@@ -151,14 +152,32 @@ export function Tour() {
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <div className="flex flex-1 gap-1.5" aria-label={`Step ${i + 1} of ${steps.length}`}>
+              <div className="flex min-w-0 flex-1 gap-1.5" aria-label={`Step ${i + 1} of ${steps.length}`}>
                 {steps.map((_, k) => (
                   <motion.span key={k} className={cn("h-1.5 rounded-full", k === i ? "bg-btn" : "bg-line")} animate={{ width: k === i ? 18 : 6 }} />
                 ))}
               </div>
-              <button onClick={() => close()} className="press h-9 rounded-full px-3 text-[13.5px] font-medium text-ink-soft">Skip</button>
-              {i > 0 && <button onClick={() => setI(i - 1)} className="press h-9 rounded-full bg-btn-soft px-3.5 text-[13.5px] font-semibold">Back</button>}
-              <button onClick={next} className="press h-9 rounded-full bg-btn px-4 text-[13.5px] font-semibold text-white">{i === steps.length - 1 ? "Let's go" : "Next"}</button>
+              {last ? (
+                <>
+                  <button onClick={() => { close(); setTimeout(() => kinReact("celebrate", "You're all set!"), 250); }} className="press h-9 shrink-0 rounded-full bg-btn-soft px-3.5 text-[13.5px] font-semibold whitespace-nowrap">Done</button>
+                  <button
+                    onClick={() => {
+                      close();
+                      window.dispatchEvent(new Event("kin:view-world"));
+                      setTimeout(() => kinReact("celebrate", "Welcome to my world!"), 450);
+                    }}
+                    className="press h-9 shrink-0 rounded-full bg-btn px-4 text-[13.5px] font-semibold whitespace-nowrap text-white"
+                  >
+                    Visit my world
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => close()} className="press h-9 shrink-0 rounded-full px-3 text-[13.5px] font-medium whitespace-nowrap text-ink-soft">Skip</button>
+                  {i > 0 && <button onClick={() => setI(i - 1)} className="press h-9 shrink-0 rounded-full bg-btn-soft px-3.5 text-[13.5px] font-semibold whitespace-nowrap">Back</button>}
+                  <button onClick={next} className="press h-9 shrink-0 rounded-full bg-btn px-4 text-[13.5px] font-semibold whitespace-nowrap text-white">Next</button>
+                </>
+              )}
             </div>
           </motion.div>
         </motion.div>

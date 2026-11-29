@@ -19,6 +19,7 @@ import { SafetyCard } from "../SafetyCard";
 import { markDose, undoDose, addWater, removeLastWater } from "../actions";
 import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import { World } from "../World";
+import { AvatarMenu } from "../AvatarMenu";
 import { Tour } from "../Tour";
 import { QuickAdd } from "./Log";
 import type { Nav } from "../nav";
@@ -49,8 +50,13 @@ export function Home({ nav }: { nav: Nav }) {
   const [view, setViewState] = useState<"cards" | "world">(() => (typeof localStorage !== "undefined" && localStorage.getItem("kin-home-view") === "world" ? "world" : "cards"));
   useEffect(() => {
     const toCards = () => setViewState("cards");
+    const toWorld = () => setView("world");
     window.addEventListener("kin:tour", toCards);
-    return () => window.removeEventListener("kin:tour", toCards);
+    window.addEventListener("kin:view-world", toWorld);
+    return () => {
+      window.removeEventListener("kin:tour", toCards);
+      window.removeEventListener("kin:view-world", toWorld);
+    };
   }, []);
   const setView = (v: "cards" | "world") => {
     setViewState(v);
@@ -106,13 +112,7 @@ export function Home({ nav }: { nav: Nav }) {
             Good {partOfDay(now)}{firstName ? `, ${firstName}` : ""}
           </h1>
         </div>
-        <button onClick={() => nav.setTab("you")} aria-label="Your profile" className="press relative">
-          {profile?.isDemo ? (
-            <MayaAvatar size={44} />
-          ) : (
-            <InitialAvatar name={firstName || "Kin"} size={44} />
-          )}
-        </button>
+        <AvatarMenu profile={profile} nav={nav} />
       </motion.header>
       {profile?.isDemo && (
         <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: Maya is fictional. Her data lives only in this browser.</p>
