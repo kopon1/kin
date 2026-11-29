@@ -80,10 +80,11 @@ if (process.env.STILLS) {
   process.exit(0);
 }
 console.log(`[${FORMAT} ${VW}×${VH}] rendering ${total} frames (${dur.toFixed(2)} s)…`);
-for (let f = 0; f <= total; f++) {
+const F0 = Math.round((Number(process.env.FROM ?? 0)) * FPS);
+for (let f = F0; f <= total; f++) {
   await evalJS(`window.__promo.seek(${(f / FPS).toFixed(5)})`);
   const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
-  writeFileSync(join(frames, `f${String(f).padStart(5, "0")}.png`), Buffer.from(data, "base64"));
+  writeFileSync(join(frames, `f${String(f - F0).padStart(5, "0")}.png`), Buffer.from(data, "base64"));
   if (f % 60 === 0) process.stdout.write(`${f}/${total}\r`);
 }
 ws.close();
