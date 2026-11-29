@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
+import { runJob, useJob } from "@/lib/jobs";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
 import { aiAvailability, noDashes } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";
@@ -15,6 +16,7 @@ import { SourceBadge, MemoryChip } from "@/components/ui/SourceBadge";
 import { SafetyCard } from "../SafetyCard";
 import { cn } from "@/lib/cn";
 import { ChatMenu } from "../ChatMenu";
+import { ScanSheet } from "../ScanSheet";
 import { QuickAdd } from "./Log";
 import { kinReact } from "@/lib/kinBus";
 import { aiSuggestions, contextualSuggestions, isLogSuggestion, pickDistinct } from "@/lib/suggest";
@@ -44,11 +46,15 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   const memoryCount = useLiveQuery(() => db.memories.count(), [], 0);
   const earlier = allMsgs.length - messages.length;
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<null | "extracting" | "thinking" | "streaming">(null);
-  const [draft, setDraft] = useState("");
+  // the reply runs as a background job: switch screens mid-reply and it still finishes,
+  // and coming back shows the live progress
+  const job = useJob("chat");
+  const busy = job?.status === "running" ? ((job.phase as "extracting" | "thinking" | "streaming" | undefined) ?? "extracting") : null;
+  const draft = job?.status === "running" ? job.draft ?? "" : "";
   const [status, setStatus] = useState("");
   const [mood, setMood] = useState<KinMood>("idle");
   const [logging, setLogging] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const online = useOnline();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -76,11 +82,12 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     const t = raw.trim();
     if (!t || busy) return;
     setText("");
-    setDraft("");
-    setBusy("extracting");
     setMood("thinking");
     try {
-      const r = await sendMessage(t, { onPhase: setBusy, onDraft: setDraft, history });
+      const r = await runJob("chat", (up) =>
+        sendMessage(t, { onPhase: (phase) => up({ phase }), onDraft: (draft) => up({ draft }), history }),
+      );
+      if (!r) return;
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
       if (r.safety) kinReact("sad");
       else if (r.chips.some((c) => c.kind === "remembered")) kinReact("love");
@@ -91,8 +98,6 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       setMood("concerned");
       kinReact("oops");
     } finally {
-      setBusy(null);
-      setDraft("");
       inputRef.current?.focus();
     }
   };
@@ -113,21 +118,24 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     focusInput();
   };
 
+  const recent = messages.slice(-2).map((m) => `${m.role === "user" ? "User" : "Kin"}: ${m.text}`).join("\n");
   // suggestions from their own data first, then personalised by the model (Nano or cloud)
   useEffect(() => {
     if (busy) return;
     let alive = true;
-    contextualSuggestions().then((x) => alive && setSuggestions(pickDistinct(x)));
+    contextualSuggestions().then((x) => alive && setSuggestions(pickDistinct(x, 3)));
     const t = setTimeout(async () => {
-      const ctx = await buildContext("suggestions for what to tell or ask Kin next", { turns: 4, logsDays: 1 });
-      const ai = await aiSuggestions(ctx.text);
-      if (alive && ai) setSuggestions((cur) => pickDistinct([...ai, ...cur]));
+      if (!recent) return;
+      const ctx = await buildContext(recent, { turns: 4, logsDays: 1 });
+      const ai = await aiSuggestions(ctx.text, recent);
+      // follow-up questions first (they're about what you just talked about), then the essentials
+      if (alive && ai) setSuggestions((cur) => pickDistinct([...ai, ...cur], 3));
     }, 600);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [busy, active, messages.length]);
+  }, [busy, active, recent]);
 
   // chats, most recent activity first (the open one is listed even while empty)
   const byThread = new Map<number, Message[]>();
@@ -342,7 +350,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
 
       <>
       {!busy && suggestions.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-[max(16px,calc((100%-840px)/2))] pb-2.5 [mask-image:linear-gradient(90deg,#000_85%,transparent)] @2xl:flex-wrap @2xl:overflow-visible @2xl:[mask-image:none]" aria-label="Suggestions">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-[max(16px,calc((100%-840px)/2))] pb-2.5 [mask-image:linear-gradient(90deg,#000_88%,transparent)]" aria-label="Suggestions">
           <AnimatePresence initial={false} mode="popLayout">
             {suggestions.map((sg, i) => (
               <motion.button
@@ -379,6 +387,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           canNewChat={messages.length > 0}
           onNewChat={newChat}
           onLog={() => setLogging(true)}
+          onScan={() => setScanning(true)}
           onAsk={(q) => send(q)}
         />
         <label htmlFor="kin-input" className="sr-only">Message Kin</label>
@@ -409,6 +418,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       </>
       </div>
       <QuickAdd open={logging} onClose={() => setLogging(false)} />
+      <ScanSheet open={scanning} onClose={() => setScanning(false)} />
       {/* history pane (pop-over on narrower screens) */}
       <AnimatePresence>
         {historyOpen && (

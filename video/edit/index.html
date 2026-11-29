@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Kin video: first cut</title>
+<style>
+  @font-face { font-family: "Jakarta"; font-weight: 600; src: url("../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "Jakarta"; font-weight: 700; src: url("../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url("../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f7f5f2; font-family: Inter, system-ui, sans-serif; color: #121212; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(1200px 700px at 30% 20%, #ffffff 0%, #f7f5f2 60%, #f1ede7 100%); }
+  .seg { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .full video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* screen segments */
+  .card { position: absolute; left: 210px; top: 158px; width: 1500px; height: 820px; border-radius: 26px; overflow: hidden; background: #fff;
+          box-shadow: 0 40px 90px -30px rgba(20, 30, 50, .35), 0 0 0 1px rgba(0,0,0,.05); }
+  .card video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; transform-origin: 50% 30%; }
+  .title { position: absolute; left: 212px; top: 52px; display: flex; flex-direction: column; gap: 6px; }
+  .eyebrow { font: 600 22px/1 Inter; color: #1f7ad6; letter-spacing: .01em; }
+  .h { font: 700 50px/1.05 Jakarta; letter-spacing: -0.03em; }
+  .cap { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); padding: 18px 30px; border-radius: 999px; background: #121212; color: #fff;
+         font: 600 32px/1.2 Jakarta; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 20px 50px -18px rgba(0,0,0,.45); }
+  .cap .w { display: inline-block; opacity: 0; transform: translateY(10px); margin-right: .26em; }
+  .cap .hl { color: #7ec4ff; }
+  .callout { position: absolute; padding: 12px 18px 12px 14px; border-radius: 999px; background: #fff; font: 600 24px/1 Jakarta; display: flex; align-items: center; gap: 10px;
+             box-shadow: 0 18px 40px -14px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.05); transform-origin: 0% 50%; }
+  .callout .dot { width: 14px; height: 14px; border-radius: 50%; background: #45c37b; box-shadow: 0 0 0 6px rgba(69,195,123,.2); }
+  .ring { position: absolute; border-radius: 18px; border: 4px solid #45c37b; }
+  /* cards */
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .big { font: 700 92px/1.02 Jakarta; letter-spacing: -0.045em; max-width: 1500px; }
+  .mid { font: 600 40px/1.25 Jakarta; letter-spacing: -0.02em; color: #55534f; }
+  .stats { display: flex; gap: 28px; margin-top: 60px; }
+  .stat { width: 520px; padding: 34px 38px; border-radius: 32px; background: #fff; text-align: left; box-shadow: 0 30px 70px -36px rgba(0,0,0,.3); }
+  .stat .n { font: 700 96px/1 Jakarta; letter-spacing: -0.05em; }
+  .stat .l { margin-top: 12px; font: 600 26px/1.3 Inter; color: #55534f; }
+  .bar { position: relative; margin-top: 26px; height: 54px; border-radius: 16px; background: #ece9e4; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0; background: #45c37b; transform-origin: 0 50%; }
+  .bar .doc { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: #4dacff; }
+  .src { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center; font: 500 20px Inter; color: #8b8986; }
+  .cols { display: flex; gap: 26px; margin-top: 54px; }
+  .col { width: 470px; padding: 34px; border-radius: 32px; background: #fff; text-align: left; box-shadow: 0 30px 70px -36px rgba(0,0,0,.3); }
+  .chip { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font: 600 24px/1 Inter; }
+  .col h3 { margin-top: 22px; font: 700 38px/1.1 Jakarta; letter-spacing: -0.02em; }
+  .col p { margin-top: 12px; font: 500 25px/1.4 Inter; color: #55534f; }
+  .tags { display: flex; gap: 14px; margin-top: 40px; }
+  .tag { padding: 12px 22px; border-radius: 999px; background: #121212; color: #fff; font: 600 23px/1 Inter; }
+  .url { font: 700 84px/1 Jakarta; letter-spacing: -0.04em; color: #121212; }
+  .url span { color: #1f7ad6; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="../../node_modules/gsap/dist/gsap.min.js"></script>
+<script>
+// ── timeline definition ────────────────────────────────────────────────
+// screen: clip file, in (s), length (s of output), speed, title, caption, optional callout
+const C = "../build/clips/";
+const SEGMENTS = [
+  { kind: "hook", dur: 7.2 },
+  { kind: "full", src: C + "promo.mp4", in: 0.0, dur: 4.0 },
+  { kind: "screen", src: C + "home.mp4", in: 2.8, dur: 5.2, speed: 1, eyebrow: "Morning briefing", title: "Kin speaks first.",
+    cap: "Written on your device by *Gemini* *Nano.*", callout: { x: 1000, y: 336, text: "Gemini Nano · on-device", ring: [886, 288, 96, 28] } },
+  { kind: "screen", src: C + "tour.mp4", in: 1.0, dur: 5.5, speed: 1, eyebrow: "First visit", title: "A quick tour shows you around.", cap: "Kin points at everything that *matters.*" },
+  { kind: "screen", src: C + "chat.mp4", in: 2.0, dur: 11.0, speed: 1.25, eyebrow: "Ask Kin", title: "Just talk. Kin logs it.", cap: "Plain words become *logs* and *memories.*" },
+  { kind: "screen", src: C + "energy.mp4", in: 0.0, dur: 8.0, speed: 1.6, eyebrow: "Memory", title: "It remembers what matters.", cap: "Every chat shares *one* *memory.*" },
+  { kind: "screen", src: C + "graph.mp4", in: 0.0, dur: 9.0, speed: 1.6, eyebrow: "Second brain", title: "See everything Kin knows.", cap: "Edit, pin or *delete* anything." },
+  { kind: "screen", src: C + "world.mp4", in: 0.5, dur: 13.0, speed: 1.35, eyebrow: "Kin's world", title: "Your day as a little island.", cap: "Every friend is a part of your *health.*" },
+  { kind: "screen", src: C + "prep.mp4", in: 16.5, dur: 9.0, speed: 1.15, eyebrow: "Appointments", title: "Ready for every visit.", cap: "Kin preps your *questions* from your own data." },
+  { kind: "screen", src: C + "summary.mp4", in: 3.2, dur: 4.8, speed: 1, eyebrow: "Doctor summary", title: "One page for your care team.", cap: "Written by *cloud* *Gemini* when it helps." },
+  { kind: "screen", src: C + "meds.mp4", in: 0.0, dur: 8.0, speed: 1.8, eyebrow: "Meds & check-ins", title: "The everyday, handled.", cap: "Doses, reminders and *30-second* check-ins." },
+  { kind: "hybrid", dur: 8.0 },
+  { kind: "full", src: C + "promo.mp4", in: 12.3, dur: 2.4 },
+  { kind: "end", dur: 4.8 },
+];
+const FADE = 0.35;
+let t0 = 0;
+for (const s of SEGMENTS) { s.start = t0; t0 += s.dur; }
+const DURATION = t0;
+
+// ── build DOM ──────────────────────────────────────────────────────────
+const stage = document.getElementById("stage");
+const words = (txt) => txt.split(" ").map((w) => w.startsWith("*") ? `<span class="w hl">${w.replace(/\*/g, "")}</span>` : `<span class="w">${w}</span>`).join("");
+const tl = gsap.timeline({ paused: true });
+const cues = [];
+SEGMENTS.forEach((s, i) => {
+  const el = document.createElement("div");
+  el.className = "seg " + (s.kind === "full" ? "full" : "");
+  s.el = el;
+  const at = s.start;
+  if (s.kind === "full" || s.kind === "screen") {
+    const v = document.createElement("video");
+    v.src = s.src; v.muted = true; v.preload = "auto"; v.playsInline = true;
+    s.video = v;
+  }
+  if (s.kind === "full") el.appendChild(s.video);
+  if (s.kind === "screen") {
+    el.innerHTML = `<div class="title"><div class="eyebrow">${s.eyebrow}</div><div class="h">${s.title}</div></div><div class="card"></div><div class="cap">${words(s.cap)}</div>`;
+    el.querySelector(".card").appendChild(s.video);
+    if (s.callout) {
+      const sc = 1500 / 1680; // clip pixels → card pixels
+      const c = document.createElement("div");
+      c.className = "callout";
+      c.innerHTML = `<span class="dot"></span>${s.callout.text}`;
+      c.style.left = 210 + s.callout.x * sc + "px"; c.style.top = 158 + s.callout.y * sc + "px";
+      el.appendChild(c);
+      const [rx, ry, rw, rh] = s.callout.ring;
+      const r = document.createElement("div"); r.className = "ring";
+      Object.assign(r.style, { left: 210 + rx * sc - 8 + "px", top: 158 + ry * sc - 8 + "px", width: rw * sc + 16 + "px", height: rh * sc + 16 + "px" });
+      el.appendChild(r);
+      tl.fromTo(c, { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2.2)" }, at + 1.6);
+      tl.fromTo(r, { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(2)" }, at + 1.4);
+      cues.push({ t: at + 1.6, kind: "pop-hi" });
+    }
+    const title = el.querySelector(".title"), card = el.querySelector(".card"), cap = el.querySelector(".cap");
+    tl.fromTo(title.children, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.08, ease: "expo.out" }, at + 0.1);
+    tl.fromTo(card, { y: 60, scale: 0.94, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.8, ease: "expo.out" }, at);
+    tl.fromTo(s.video, { scale: 1 }, { scale: 1.06, duration: s.dur, ease: "none" }, at);
+    tl.fromTo(cap, { y: 40, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: "back.out(1.8)" }, at + 0.45);
+    tl.to(cap.querySelectorAll(".w"), { y: 0, opacity: 1, duration: 0.35, stagger: 0.07, ease: "power3.out" }, at + 0.55);
+    cues.push({ t: at, kind: "swish" }, { t: at + 0.45, kind: "pop" });
+  }
+  if (s.kind === "hook") {
+    el.innerHTML = `<div class="center">
+      <div class="mid" id="h1">If you live with diabetes,</div>
+      <div class="big" id="h2">most of your care happens between appointments.</div>
+      <div class="stats">
+        <div class="stat"><div class="n"><span id="cnt">0</span>M</div><div class="l">adults live with diabetes (1 in 9)</div></div>
+        <div class="stat"><div class="l" style="margin-top:0;color:#121212;font-weight:600">One year · 8,760 hours</div>
+          <div class="bar"><div class="fill"></div><div class="doc"></div></div>
+          <div class="l">~2 hours with a doctor. <b style="color:#2f9a5e">8,758 on your own.</b></div></div>
+      </div></div><div class="src">IDF Diabetes Atlas, 11th edition (2025)</div>`;
+    const q = (x) => el.querySelector(x);
+    tl.fromTo(q("#h1"), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "expo.out" }, at + 0.2);
+    tl.fromTo(q("#h2"), { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.9, ease: "expo.out" }, at + 0.6);
+    tl.fromTo(el.querySelectorAll(".stat"), { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: "back.out(1.4)" }, at + 2.0);
+    const o = { v: 0 };
+    tl.to(o, { v: 589, duration: 1.6, ease: "expo.out", onUpdate: () => (q("#cnt").textContent = Math.round(o.v)) }, at + 2.3);
+    tl.fromTo(q(".fill"), { scaleX: 0 }, { scaleX: 1, duration: 1.8, ease: "expo.out" }, at + 2.8);
+    tl.fromTo(q(".src"), { opacity: 0 }, { opacity: 1, duration: 0.6 }, at + 3);
+    cues.push({ t: at + 0.6, kind: "whoosh" }, { t: at + 2.0, kind: "pop" }, { t: at + 2.15, kind: "pop-hi" });
+  }
+  if (s.kind === "hybrid") {
+    el.innerHTML = `<div class="center">
+      <div class="eyebrow" style="font-size:26px">How it's built</div>
+      <div class="big" style="font-size:74px;margin-top:14px">Hybrid AI with Firebase AI Logic.</div>
+      <div class="cols">
+        <div class="col"><span class="chip" style="background:#e6f6ec;color:#2b7a4b">● On-device</span><h3>Gemini Nano in Chrome</h3><p>Everyday chat, logging and memory. Private, instant, works offline.</p></div>
+        <div class="col"><span class="chip" style="background:#e5f2ff;color:#1f6fc0">☁ Cloud</span><h3>Gemini when it helps</h3><p>Doctor summaries and longer answers, through the same SDK.</p></div>
+        <div class="col"><span class="chip" style="background:#f1efeb;color:#55534f">⌁ No model</span><h3>Local rules</h3><p>Still logs, answers from memory and keeps safety steps fixed.</p></div>
+      </div>
+      <div class="tags"><span class="tag">InferenceMode hybrid</span><span class="tag">App Check</span><span class="tag">Remote Config</span><span class="tag">Offline PWA</span></div></div>`;
+    tl.fromTo(el.querySelectorAll(".eyebrow, .big"), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.12, ease: "expo.out" }, at + 0.1);
+    tl.fromTo(el.querySelectorAll(".col"), { y: 70, opacity: 0, scale: 0.94 }, { y: 0, opacity: 1, scale: 1, duration: 0.8, stagger: 0.18, ease: "back.out(1.5)" }, at + 0.9);
+    tl.fromTo(el.querySelectorAll(".tag"), { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "back.out(2)" }, at + 2.6);
+    cues.push({ t: at, kind: "whoosh" }, { t: at + 0.9, kind: "pop-low" }, { t: at + 1.08, kind: "pop" }, { t: at + 1.26, kind: "pop-hi" }, { t: at + 2.6, kind: "chime1" });
+  }
+  if (s.kind === "end") {
+    el.innerHTML = `<div class="center">
+      <img src="../../docs/brand/kin-mark.svg" style="width:150px;height:150px" id="mark" />
+      <div class="mid" style="margin-top:30px;color:#121212">Try Kin, free, in Chrome</div>
+      <div class="url" style="margin-top:18px">kin<span>.kopontech.com</span></div>
+      <div class="tags" style="margin-top:44px"><span class="tag" style="background:#fff;color:#121212;box-shadow:0 0 0 1px rgba(0,0,0,.08)">github.com/kopon1/kin</span><span class="tag">#BuildHybridAI</span></div>
+      </div><div class="src">Kin is not medical advice.</div>`;
+    tl.fromTo(el.querySelector("#mark"), { y: 40, scale: 0.5, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.8, ease: "back.out(2)" }, at + 0.1);
+    tl.fromTo(el.querySelectorAll(".mid, .url, .tags"), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.12, ease: "expo.out" }, at + 0.45);
+    cues.push({ t: at + 0.1, kind: "pop" }, { t: at + 0.5, kind: "end" });
+  }
+  // fade in/out
+  tl.set(el, { visibility: "visible" }, Math.max(0, at - 0.001));
+  tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: i === 0 ? 0.01 : FADE, ease: "power1.out" }, at);
+  if (i < SEGMENTS.length - 1) tl.to(el, { opacity: 0, duration: FADE, ease: "power1.in" }, at + s.dur - 0.05).set(el, { visibility: "hidden" }, at + s.dur + FADE);
+  stage.appendChild(el);
+});
+tl.to({}, { duration: 0.01 }, DURATION);
+
+// ── capture API (scripts/render-promo.mjs) ─────────────────────────────
+const seekVideo = (v, t) => new Promise((res) => {
+  t = Math.max(0, Math.min((v.duration || 999) - 0.04, t));
+  if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) return res();
+  const done = () => { v.removeEventListener("seeked", done); res(); };
+  v.addEventListener("seeked", done);
+  v.currentTime = t;
+  setTimeout(done, 3000);
+});
+window.__promo = {
+  duration: DURATION,
+  cues,
+  ready: false,
+  async seek(t) {
+    tl.seek(t, false);
+    const jobs = [];
+    for (const s of SEGMENTS) {
+      if (!s.video) continue;
+      if (t >= s.start - FADE && t <= s.start + s.dur + FADE) jobs.push(seekVideo(s.video, s.in + Math.max(0, t - s.start) * (s.speed ?? 1)));
+    }
+    await Promise.all(jobs);
+  },
+};
+Promise.all([document.fonts.ready, ...SEGMENTS.filter((s) => s.video).map((s) => new Promise((r) => { if (s.video.readyState >= 2) r(); else s.video.addEventListener("loadeddata", r, { once: true }); setTimeout(r, 8000); }))])
+  .then(() => window.__promo.seek(0)).then(() => (window.__promo.ready = true));
+</script>
+</body>
+</html>

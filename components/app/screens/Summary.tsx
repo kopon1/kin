@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { runJob, useJob } from "@/lib/jobs";
 import { AnimatePresence, motion } from "motion/react";
 import { Printer, Share2, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
@@ -25,27 +26,22 @@ export function Summary({ onBack }: { onBack: () => void }) {
   const profile = useProfile();
   const online = useOnline();
   const [days, setDays] = useState(14);
-  const [sections, setSections] = useState<ReportSection[]>([]);
-  const [source, setSource] = useState<Source | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [generatedAt, setGeneratedAt] = useState(0);
+  // the summary keeps generating in the background if you leave this screen
+  const job = useJob<{ sections: ReportSection[]; source: Source }>("summary");
+  const busy = job?.status === "running";
+  const live = (job?.partial as { sections: ReportSection[]; source: Source | null } | undefined) ?? null;
+  const generatedAt = job?.startedAt ?? 0;
   const last = useLiveQuery(() => db.reports.orderBy("createdAt").reverse().first(), []);
 
-  const run = async () => {
-    setBusy(true);
-    setGeneratedAt(Date.now());
-    setSections([]);
-    setSource(null);
-    const r = await generateDoctorSummary(days, (s, src) => {
-      setSections(s);
-      if (src) setSource(src);
+  const run = () =>
+    runJob("summary", async (up) => {
+      up({ partial: { sections: [], source: null } });
+      const r = await generateDoctorSummary(days, (s, src) => up({ partial: { sections: s, source: src ?? null } }));
+      return { sections: r.sections, source: r.source };
     });
-    setSections(r.sections);
-    setSource(r.source);
-    setGeneratedAt(Date.now());
-    setBusy(false);
-  };
 
+  const sections = busy ? live?.sections ?? [] : [];
+  const source = busy ? live?.source ?? null : null;
   const shown = sections.length ? sections : last?.sections ?? [];
   const shownSource = sections.length ? source : last?.source;
   const asText = () =>
@@ -62,7 +58,8 @@ export function Summary({ onBack }: { onBack: () => void }) {
             <div className="-mt-1 -ml-1"><Kin size={60} mood={busy ? "thinking" : shown.length ? "happy" : "idle"} /></div>
             <div>
               <p className="font-display text-[18px] font-semibold">Ready for your visit</p>
-              <p className="text-[14px] text-ink-soft">Kin turns your logs into a one-page summary for your care team. This uses the cloud model when you ask; your data is sent only for this.</p>
+              <p className="text-[14px] leading-snug text-ink-soft">A one-page report to show your doctor: your glucose numbers, time in range, lows and highs, how often you took your meds, symptoms, and questions to ask. Pick a period and Kin writes it for you.</p>
+              <p className="mt-1.5 text-[12.5px] text-ink-soft">Written by Gemini in the cloud (only the numbers it needs are sent). Offline, Kin writes a shorter version on your device.</p>
             </div>
           </div>
           <div className="mt-3 flex gap-2">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
-import { Check, Flame, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { Check, Flame, Pencil, Pill, Plus, Trash2, Camera } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMeds, useNow } from "@/lib/hooks";
 import { adherence, doseSlotsFor, streak, type DoseSlot } from "@/lib/stats";
@@ -12,12 +12,14 @@ import { Chip } from "@/components/ui/Chip";
 import { Field, Input } from "@/components/ui/Field";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { ScreenHeader } from "../ScreenHeader";
+import { ScanSheet } from "../ScanSheet";
 import { Sheet } from "../Sheet";
 import { EmptyState } from "../EmptyState";
 import { markDose, undoDose } from "../actions";
 import { cn } from "@/lib/cn";
 
 export function Meds() {
+  const [scanning, setScanning] = useState(false);
   const now = useNow();
   const meds = useMeds();
   const logs = useLiveQuery(() => db.logs.where("[type+at]").between(["medication", Date.now() - 60 * DAY], ["medication", Infinity]).toArray(), [], []);
@@ -32,7 +34,12 @@ export function Meds() {
     <div className="pb-8">
       <ScreenHeader
         title="Meds"
-        right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setEdit({ name: "", dose: "", times: ["08:00"], withFood: false })}>Add</Button>}
+        right={
+          <div className="flex gap-2">
+            <Button size="sm" variant="soft" icon={<Camera size={16} />} onClick={() => setScanning(true)}>Scan label</Button>
+            <Button size="sm" icon={<Plus size={16} />} onClick={() => setEdit({ name: "", dose: "", times: ["08:00"], withFood: false })}>Add</Button>
+          </div>
+        }
       />
       <div className="space-y-4 px-4">
         {meds.length === 0 ? (
@@ -97,6 +104,7 @@ export function Meds() {
         )}
       </div>
       <MedEditor value={edit} onClose={() => setEdit(null)} />
+      <ScanSheet open={scanning} onClose={() => setScanning(false)} />
     </div>
   );
 }

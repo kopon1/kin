@@ -225,6 +225,12 @@ function extractionCloudSchema(S: typeof import("firebase/ai").Schema) {
       symptoms: S.array({ items: S.string() }),
       sleep_hours: S.number(),
       mood: S.number(),
+      new_meds: S.array({
+        items: S.object({ properties: { name: S.string(), dose: S.string(), times: S.array({ items: S.string() }), with_food: S.boolean() }, optionalProperties: ["with_food"] }),
+      }),
+      reminders: S.array({
+        items: S.object({ properties: { title: S.string(), time: S.string(), kind: S.enumString({ enum: ["med", "meal", "water", "rest", "checkin", "custom"] }) } }),
+      }),
       appointments: S.array({
         items: S.object({
           properties: {
@@ -246,7 +252,7 @@ function extractionCloudSchema(S: typeof import("firebase/ai").Schema) {
         }),
       }),
     },
-    optionalProperties: ["sleep_hours", "mood", "appointments"],
+    optionalProperties: ["sleep_hours", "mood", "appointments", "new_meds", "reminders"],
   });
 }
 
@@ -406,4 +412,35 @@ export async function aiAvailability() {
     modelSource: modelNames.source,
     anyAI: dev === "available" || (firebaseConfigured && isOnline()),
   };
+}
+
+// ── Images: read a photo (prescription, pill bottle, glucose meter, meal, appointment card) ──
+/** Multimodal through Firebase AI Logic. Cloud Gemini reads photos best, so it goes first when
+ *  online; in "On-device only" mode or offline, Gemini Nano reads the image on the device. */
+export async function analyzeImage(prompt: string, image: { data: string; mimeType: string }): Promise<{ data: unknown; source: Source } | null> {
+  if (!firebaseConfigured) return null;
+  const app = await getApp();
+  if (!app) return null;
+  const settings = await getSettings();
+  const online = isOnline();
+  const { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } = await import("firebase/ai");
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const mode = !online ? InferenceMode.ONLY_ON_DEVICE : settings.aiMode === "device" ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.PREFER_IN_CLOUD;
+  const model = getGenerativeModel(
+    ai,
+    {
+      mode,
+      onDeviceParams: { createOptions: { expectedInputs: [{ type: "text", languages: ["en"] }, { type: "image" }], expectedOutputs: LANG_OPTS.expectedOutputs } as never },
+      inCloudParams: {
+        model: modelNames.everyday,
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1, thinkingConfig: { thinkingLevel: "LOW" } } as never,
+      },
+    },
+    { timeout: 30_000 },
+  );
+  const t0 = performance.now();
+  const res = await model.generateContent([prompt, { type: "inlineData", inlineData: image }]);
+  const source: Source = res.response.inferenceSource === "on_device" ? "on_device" : "in_cloud";
+  await recordInference(source, Math.round(performance.now() - t0), "everyday");
+  return { data: JSON.parse(stripFences(res.response.text())), source };
 }

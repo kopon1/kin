@@ -1,5 +1,15 @@
 # Kin: video production plan
 
+## Direction for the final cut (from the first-cut review, Nov 29)
+- **Fast.** Shorter holds, quicker cuts, speed up screen footage. Attention spans are short.
+- **Voice:** a ~3 min voice-over recorded by the builder; transcribe it and sync captions to it.
+- **No background music** (the builder adds their own). Use **mechanical sound design only**: keyboard typing, clicks, soft UI ticks and pops timed to on-screen actions.
+- **No cross-dissolves or plain fades.** Transitions are motion: one shape morphs into the next (the screen card becomes the next card, circles expand into panels), pushes and slides with snappy ease-in-out.
+- **Text:** reveals from below and clicks into place, then exits upward. Snappy, overshoot on arrival.
+- **Show the new AI features:** Scan (prescription label → meds), chat that books appointments, adds meds and sets reminders.
+
+
+
 A YouTube-style demo: you on camera (A-roll), screen recordings of Kin (B-roll), and motion graphics in Kin's style on top. **Hard limit 3:00. Aim for 2:45.** English, captions burned in, uploaded as Public.
 
 Three steps:

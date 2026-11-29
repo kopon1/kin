@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
-import { CalendarDays, Check, ChevronRight, Droplets, FileText, HeartPulse, MessageCircle, Minus, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, Camera, Check, ChevronRight, Droplets, FileText, HeartPulse, MessageCircle, Minus, Plus, RefreshCw } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMeds, useNow, useProfile } from "@/lib/hooks";
 import { doseSlotsFor, glucoseStatsFrom, waterToday } from "@/lib/stats";
@@ -18,6 +18,7 @@ import { TIRRing, Progress } from "../Ring";
 import { SafetyCard } from "../SafetyCard";
 import { markDose, undoDose, addWater, removeLastWater } from "../actions";
 import { World } from "../World";
+import { ScanSheet } from "../ScanSheet";
 import { AvatarMenu } from "../AvatarMenu";
 import { NotificationBell } from "../NotificationBell";
 import { Tour } from "../Tour";
@@ -47,6 +48,7 @@ export function Home({ nav }: { nav: Nav }) {
   const [brief, setBrief] = useState<{ text: string; source: Source } | null>(briefCache);
   const [briefLoading, setBriefLoading] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [view, setViewState] = useState<"cards" | "world">(() => (typeof localStorage !== "undefined" && localStorage.getItem("kin-home-view") === "world" ? "world" : "cards"));
 
   const setView = (v: "cards" | "world") => {
@@ -235,7 +237,7 @@ export function Home({ nav }: { nav: Nav }) {
       {/* Glucose */}
       <motion.button {...rise(2)} onClick={() => nav.open({ name: "glucose" })} className="press order-2 flex items-center gap-4 rounded-[28px] bg-bg-soft p-5 text-left transition-colors hover:bg-[#f1efeb] @3xl:order-none" aria-label="Glucose: open history" data-tour="glucose">
         <TIRRing tir={stats.tir} below={stats.below} above={stats.above} size={108}>
-          <span className="font-display text-[24px] font-semibold">{stats.count ? `${stats.tir}%` : "–"}</span>
+          <span className={cn("font-display leading-none font-semibold tracking-[-0.03em] tabular-nums", stats.tir >= 100 ? "text-[20px]" : "text-[24px]")}>{stats.count ? `${stats.tir}%` : "–"}</span>
           <span className="text-[11px] leading-tight text-ink-soft">in range</span>
           <span className="text-[10.5px] leading-tight text-ink-soft">7 days</span>
         </TIRRing>
@@ -299,11 +301,12 @@ export function Home({ nav }: { nav: Nav }) {
 
       {/* Quick actions */}
       <motion.section {...rise(5)} className="order-5 @3xl:order-none" aria-label="Quick actions" data-tour="actions">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-2">
           {[
             { label: "Log", icon: <Plus size={20} />, tone: "ink" as const, on: () => nav.open({ name: "log" }) },
             { label: "Check in", icon: <HeartPulse size={20} />, tone: "green" as const, on: () => nav.open({ name: "checkin" }) },
             { label: "Ask Kin", icon: <MessageCircle size={20} />, tone: "blue" as const, on: () => nav.setTab("chat") },
+            { label: "Scan", icon: <Camera size={20} />, tone: "purple" as const, on: () => setScanning(true) },
             { label: "Summary", icon: <FileText size={20} />, tone: "butter" as const, on: () => nav.open({ name: "summary" }) },
           ].map((a) => (
             <button key={a.label} onClick={a.on} className="press flex flex-col items-center gap-1.5 rounded-[22px] bg-bg-soft py-3">
@@ -324,6 +327,7 @@ export function Home({ nav }: { nav: Nav }) {
       <p className="order-7 px-2 text-center text-[11.5px] text-ink-soft @3xl:order-none @3xl:col-span-2 @3xl:pt-4">Kin is not medical advice.</p>
       <span className="sr-only">{startOfDay(now)}</span>
       <QuickAdd open={logging} onClose={() => setLogging(false)} />
+      <ScanSheet open={scanning} onClose={() => setScanning(false)} />
       <Tour />
     </div>
   );

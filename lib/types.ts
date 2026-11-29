@@ -133,6 +133,8 @@ export interface Appointment {
   location?: string;
   notes?: string;
   prep?: string[];
+  /** Kin's last "Prep with Kin" answer, kept on the appointment */
+  prepAnswer?: { text: string; source: Source; at: number };
 }
 
 export interface ReportSection {

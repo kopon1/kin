@@ -6,17 +6,25 @@ import { createPortal } from "react-dom";
 /** Bottom sheet in a narrow column; a centred dialog when the container is wide. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // keep the latest onClose without re-running the focus effect (it's a new function every render,
+  // and re-running would steal focus from whatever field you're typing in)
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // focus the first field if there is one, otherwise the dialog
+    const first = ref.current?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select");
+    (first ?? ref.current)?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      prev?.focus?.();
+      prev?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   // Render into the app shell's overlay layer so the backdrop always covers the whole app,
   // even when the page underneath is scrolled.
   // render into the app shell's overlay layer (sheets open after the app has mounted)

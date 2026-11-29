@@ -81,9 +81,22 @@ export async function applyExtraction(ex: Extraction, profile: Profile | undefin
   for (const a of ex.appointments ?? []) {
     const near = await db.appointments.where("at").between(a.at - 3600_000, a.at + 3600_000).count();
     if (!near) await db.appointments.add({ title: a.title, kind: a.kind, at: a.at });
-    chips.push({ kind: "scheduled", text: `${a.title}, ${fmtDay(a.at)} ${fmtTime(a.at)}` });
+    chips.push({ kind: "scheduled", text: `Added to calendar: ${a.title}, ${fmtDay(a.at)} ${fmtTime(a.at)}` });
   }
-  const apptFacts = (ex.appointments ?? []).length ? /appointment|dentist|check-?up|calendar/i : null;
+  // new medications they told Kin about (never changes doses, just records what they said)
+  for (const m of ex.newMeds ?? []) {
+    const exists = await db.meds.filter((x) => x.name.toLowerCase() === m.name.toLowerCase()).first();
+    if (exists) continue;
+    const id = await db.meds.add({ name: m.name, dose: m.dose, times: m.times, withFood: m.withFood, active: true, createdAt: now });
+    for (const t of m.times) await db.reminders.add({ kind: "med", title: m.name, time: t, medId: id as number, enabled: true });
+    chips.push({ kind: "scheduled", text: `Added to meds: ${m.name}${m.dose ? " " + m.dose : ""} at ${m.times.map(hm).join(" & ")}` });
+  }
+  for (const r of ex.reminders ?? []) {
+    const dup = await db.reminders.filter((x) => x.time === r.time && x.title.toLowerCase() === r.title.toLowerCase()).count();
+    if (!dup) await db.reminders.add({ kind: r.kind, title: r.title, time: r.time, enabled: true });
+    chips.push({ kind: "scheduled", text: `Reminder set: ${r.title} at ${hm(r.time)}` });
+  }
+  const apptFacts = (ex.appointments ?? []).length ? /appointment|check-?up|calendar|tomorrow|today|\b\d{1,2}(:\d{2})?\s*(am|pm)\b/i : null;
   for (const m of ex.memories) {
     if (apptFacts?.test(m.fact)) continue;
     await upsertMemory(m.fact, m.category, "chat");
@@ -92,6 +105,10 @@ export async function applyExtraction(ex: Extraction, profile: Profile | undefin
   return chips;
 }
 
+const hm = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
 const toMin = (h: string) => Number(h.split(":")[0]) * 60 + Number(h.split(":")[1] || 0);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);

@@ -155,9 +155,17 @@ html[data-kbd] :focus-visible {
 }
 
 /* List rows that already show selection: soft ring instead of the thick outline */
-button.soft-focus:focus-visible {
+html[data-kbd] button.soft-focus:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px rgba(77, 172, 255, 0.45);
+}
+/* no blue tap flash on phones, no focus outlines for mouse/touch anywhere */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+html:not([data-kbd]) *:focus,
+html:not([data-kbd]) *:focus-visible {
+  outline: none !important;
 }
 
 /* Mascot, illustrations and images: no focus box (Kin's reaction is the feedback). */

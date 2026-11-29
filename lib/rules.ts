@@ -36,6 +36,8 @@ export function ruleReply(text: string, ctx: KinContext, ex: Extraction, chips: 
   if (ex.symptoms.length) bits.push(`I've noted ${ex.symptoms.join(", ")}. If it gets worse or doesn't pass, contact your care team.`);
   if (ex.sleepHours) bits.push(`${ex.sleepHours} hours of sleep logged.`);
   for (const a of ex.appointments ?? []) bits.push(`Added ${a.title} to your calendar for ${fmtDay(a.at)} at ${fmtTime(a.at)}.`);
+  for (const m of ex.newMeds ?? []) bits.push(`Added ${m.name}${m.dose ? " " + m.dose : ""} to your meds, with reminders.`);
+  for (const r of ex.reminders ?? []) bits.push(`Reminder set: ${r.title} at ${r.time}.`);
   const remembered = chips.filter((c) => c.kind === "remembered");
   if (remembered.length) bits.push(`I'll remember that.`);
   if (bits.length) return bits.join(" ");

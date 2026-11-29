@@ -30,7 +30,7 @@ export function MemoryChip({ kind, text }: { kind: "logged" | "remembered" | "sc
       )}
     >
       <Sparkles size={12} />
-      {kind === "logged" ? "Logged" : kind === "scheduled" ? "Added to calendar" : "Remembered"}: {text}
+      {kind === "scheduled" ? text : `${kind === "logged" ? "Logged" : "Remembered"}: ${text}`}
     </span>
   );
 }

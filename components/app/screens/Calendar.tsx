@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { runJob, useJob } from "@/lib/jobs";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Clock, FileText, MapPin, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { prepAppointment } from "@/lib/assistant";
 import { DAY, atTime, dayKey, fmtTime, relDay, startOfDay } from "@/lib/time";
-import type { Appointment, Source } from "@/lib/types";
+import type { Appointment } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
@@ -199,8 +200,10 @@ function AddAppointment({ open, day, onClose, edit }: { open: boolean; day: numb
 
 export function AppointmentDetail({ id, onBack, nav }: { id: number; onBack: () => void; nav: Nav }) {
   const a = useLiveQuery(() => db.appointments.get(id), [id]);
-  const [prep, setPrep] = useState<{ text: string; source: Source } | null>(null);
-  const [loading, setLoading] = useState(false);
+  // prep runs as a background job and is saved on the appointment, so leaving the screen is fine
+  const job = useJob(`prep:${id}`);
+  const loading = job?.status === "running";
+  const prep = a?.prepAnswer ?? null;
   const [editing, setEditing] = useState(false);
   if (!a) return <ScreenHeader title="Appointment" onBack={onBack} />;
   return (
@@ -227,18 +230,35 @@ export function AppointmentDetail({ id, onBack, nav }: { id: number; onBack: () 
           {prep ? (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-[20px] bg-white p-4">
               <p className="text-[15px] leading-[1.55] whitespace-pre-wrap">{prep.text}</p>
-              <div className="mt-2"><SourceBadge source={prep.source} /></div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <SourceBadge source={prep.source} />
+                <button
+                  disabled={loading}
+                  onClick={() =>
+                    runJob(`prep:${id}`, async () => {
+                      const r = await prepAppointment(a);
+                      await db.appointments.update(id, { prepAnswer: { text: r.text, source: r.source, at: Date.now() } });
+                      return r;
+                    })
+                  }
+                  className="press text-[13px] font-semibold text-blue-ink disabled:opacity-40"
+                >
+                  {loading ? "Updating…" : "Refresh"}
+                </button>
+              </div>
             </motion.div>
           ) : (
             <Button
               className="mt-3 w-full"
               icon={<Sparkles size={16} />}
               disabled={loading}
-              onClick={async () => {
-                setLoading(true);
-                setPrep(await prepAppointment(a));
-                setLoading(false);
-              }}
+              onClick={() =>
+                runJob(`prep:${id}`, async () => {
+                  const r = await prepAppointment(a);
+                  await db.appointments.update(id, { prepAnswer: { text: r.text, source: r.source, at: Date.now() } });
+                  return r;
+                })
+              }
             >
               {loading ? "Kin is preparing…" : "Prep with Kin"}
             </Button>

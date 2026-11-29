@@ -181,7 +181,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
                   <span>{r.title} <span className="text-ink-soft">· {fmtHHMM(r.time)}</span>{r.suggested && <span className="ml-1 text-[11px] text-purple-ink">learned</span>}</span>
                   <label className="relative inline-flex cursor-pointer items-center">
                     <input type="checkbox" className="peer sr-only" checked={r.enabled} onChange={(e) => db.reminders.update(r.id!, { enabled: e.target.checked })} aria-label={`${r.title} ${r.time}`} />
-                    <span className="h-6 w-10 rounded-full bg-line transition peer-checked:bg-green peer-focus-visible:ring-2 peer-focus-visible:ring-blue-ink" />
+                    <span className="h-6 w-10 rounded-full bg-line transition peer-checked:bg-green" />
                     <span className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
                   </label>
                 </li>

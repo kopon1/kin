@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
 import { db } from "@/lib/db";
 import { saveCheckin } from "@/lib/assistant";
+import { runJob, useJob } from "@/lib/jobs";
 import { kinReact } from "@/lib/kinBus";
 import { dayKey, fmtDay } from "@/lib/time";
 import type { Source } from "@/lib/types";
@@ -45,17 +46,17 @@ export function Checkin({ onBack }: { onBack: () => void }) {
   const [stress, setStress] = useState(2);
   const [sleep, setSleep] = useState(7);
   const [journal, setJournal] = useState("");
-  const [busy, setBusy] = useState(false);
+  const job = useJob("checkin");
+  const busy = job?.status === "running";
   const [redo, setRedo] = useState(false);
   const [result, setResult] = useState<{ text: string; source: Source } | null>(null);
 
   const submit = async () => {
-    setBusy(true);
-    const r = await saveCheckin({ date: today, mood, energy, stress, sleepHours: sleep, journal, at: Date.now() });
+    const r = await runJob("checkin", () => saveCheckin({ date: today, mood, energy, stress, sleepHours: sleep, journal, at: Date.now() }));
+    if (!r) return;
     setResult(r);
     kinReact("celebrate", "Check-in saved");
     setRedo(false);
-    setBusy(false);
   };
 
   return (

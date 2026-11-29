@@ -1,18 +1,19 @@
 /* The "+" menu next to the chat box: quick actions plus read-aloud settings. */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Brain, CalendarCheck, FileText, HeartPulse, Plus, SquarePen, PenLine } from "lucide-react";
+import { Brain, Camera, CalendarCheck, FileText, HeartPulse, Plus, SquarePen, PenLine } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Nav } from "./nav";
 
 
 export function ChatMenu({
-  nav, onNewChat, canNewChat, onLog, onAsk, disabled,
+  nav, onNewChat, canNewChat, onLog, onScan, onAsk, disabled,
 }: {
   nav: Nav;
   onNewChat: () => void;
   canNewChat: boolean;
   onLog: () => void;
+  onScan: () => void;
   onAsk: (q: string) => void;
   disabled?: boolean;
 }) {
@@ -68,6 +69,9 @@ export function ChatMenu({
               <SquarePen size={18} className={icon} /> New chat
             </button>
             <div className="my-1.5 h-px bg-line" />
+            <button role="menuitem" className={item} onClick={run(onScan)}>
+              <Camera size={18} className={icon} /> Scan a label, meter or meal
+            </button>
             <button role="menuitem" className={item} onClick={run(onLog)}>
               <PenLine size={18} className={icon} /> Log a reading, meal or dose
             </button>

@@ -127,15 +127,19 @@ const F = [41, 48, 52, 55, 57]; // Fmaj9
 const G = [43, 50, 54, 57, 59]; // G6/9
 const findCue = (k) => cues.find((c) => c.kind === k)?.t;
 const endT = findCue("end") ?? duration - 1.5;
-const prog = [
-  [0, 2, C],
-  [2, 4, Am],
-  [4, 6, F],
-  [6, 8, G],
-  [8, 10, C],
-  [10, 12, Am],
-  [12, endT, F],
-];
+// short promo: the fixed progression; longer cuts loop C–Am–F–G every 8 s until the end card
+const prog =
+  duration > 20
+    ? Array.from({ length: Math.ceil(endT / 2) }, (_, i) => [i * 2, Math.min(endT, i * 2 + 2), [C, Am, F, G][i % 4]])
+    : [
+        [0, 2, C],
+        [2, 4, Am],
+        [4, 6, F],
+        [6, 8, G],
+        [8, 10, C],
+        [10, 12, Am],
+        [12, endT, F],
+      ];
 for (const [a, b, ch] of prog) pad(a, Math.min(b, endT), ch, a === 0 ? 0.035 : 0.045);
 pad(endT, duration, [48, 55, 60, 64, 67, 71], 0.05);
 

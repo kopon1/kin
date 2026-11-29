@@ -14,6 +14,10 @@ export interface Extraction {
   memories: { fact: string; category: MemoryCategory }[];
   /** appointments to put on the calendar ("dentist tomorrow 10:30am") */
   appointments: { title: string; at: number; kind: AppointmentKind }[];
+  /** medications they say they've started ("I started Paracetamol 500 mg twice a day") */
+  newMeds: { name: string; dose: string; times: string[]; withFood?: boolean }[];
+  /** reminders they ask for ("remind me to drink water at 3pm") */
+  reminders: { title: string; time: string; kind: "med" | "meal" | "water" | "rest" | "checkin" | "custom" }[];
 }
 type AppointmentKind = "doctor" | "lab" | "checkup" | "eye" | "foot" | "dental" | "other";
 
@@ -26,6 +30,8 @@ export const emptyExtraction = (): Extraction => ({
   symptoms: [],
   memories: [],
   appointments: [],
+  newMeds: [],
+  reminders: [],
 });
 
 /** JSON schema for on-device responseConstraint (also mirrored with firebase Schema for cloud) */
@@ -75,6 +81,22 @@ export const EXTRACTION_JSON_SCHEMA = {
     symptoms: { type: "array", items: { type: "string" } },
     sleep_hours: { type: "number" },
     mood: { type: "number" },
+    new_meds: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { name: { type: "string" }, dose: { type: "string" }, times: { type: "array", items: { type: "string" } }, with_food: { type: "boolean" } },
+        required: ["name", "dose", "times"],
+      },
+    },
+    reminders: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, time: { type: "string" }, kind: { type: "string", enum: ["med", "meal", "water", "rest", "checkin", "custom"] } },
+        required: ["title", "time", "kind"],
+      },
+    },
     appointments: {
       type: "array",
       items: {
@@ -108,13 +130,16 @@ export const EXTRACTION_JSON_SCHEMA = {
 
 export const EXTRACTION_INSTRUCTIONS = `You turn one message from a person with diabetes into structured health data.
 Rules:
-- Only extract what the message actually says happened. Questions are not events.
+- Only extract what the message actually says happened. Questions, plans and reminder requests are not events.
 - glucose: numbers that are blood sugar readings. Use mmol/L if the value is under 35 and no unit is given and the user's units are mmol/L.
 - medications: only when they say they took or skipped/forgot a dose.
-- water_ml: a glass = 250, a bottle = 500. 0 if none.
+- water_ml: only water they say they already drank (a glass = 250, a bottle = 500). Plans and reminders ("remind me to drink water") are 0.
 - memories: durable facts worth remembering for weeks (routines, preferences, how foods affect them, people, goals). Write them in third person, short, e.g. "Walks after dinner most days". Not one-off events.
 - mood: 1 (very low) to 5 (great) only if they describe how they feel.
-- appointments: future visits they tell you about or ask you to add (doctor, dentist, lab, eye exam). title like "Dentist · Dr. Jake", date as YYYY-MM-DD, time as 24h HH:MM (use 09:00 if no time). Work out the date from "today", "tomorrow", weekdays and the current date given below. Don't also add a memory for an appointment.
+- appointments: future visits they tell you about or ask you to add (doctor, dentist, lab, eye exam). title like "Dentist · Dr. Jake", date as YYYY-MM-DD, time as 24h HH:MM (use 09:00 if no time). Work out the date from "today", "tomorrow", weekdays and the current date given below. Don't add a memory for the appointment itself, but do remember who their doctors are (e.g. "Their dentist is Dr. Jake").
+- memories: always keep names exactly as written (Dr. Jake, Sister Ana).
+- new_meds: only when they say they started, were prescribed or want to add a medication. dose like "500 mg"; times as 24h HH:MM ("twice a day" = 08:00 and 20:00, "once a day" = 08:00). Never change or suggest doses.
+- reminders: only when they ask to be reminded. time as 24h HH:MM. title short ("Drink water").
 - Use empty arrays when nothing applies.`;
 
 /** Normalise the raw JSON returned by a model into an Extraction */
@@ -147,6 +172,16 @@ export function fromModelJSON(raw: unknown, units: Units, meds: Med[]): Extracti
   for (const m of arr(r.memories))
     if (m?.fact && String(m.fact).length > 3)
       out.memories.push({ fact: String(m.fact).slice(0, 160), category: (m.category as MemoryCategory) ?? "other" });
+  for (const m of arr(r.new_meds)) {
+    if (!m?.name) continue;
+    const times = arr(m.times).map(String).filter((t: string) => /^\d{1,2}:\d{2}$/.test(t)).map((t: string) => t.padStart(5, "0"));
+    out.newMeds.push({ name: cap(String(m.name).slice(0, 40)), dose: String(m.dose ?? "").slice(0, 30), times: times.length ? times : ["08:00"], withFood: !!m.with_food });
+  }
+  for (const rm of arr(r.reminders)) {
+    const tm = String(rm?.time ?? "").match(/^(\d{1,2}):(\d{2})$/);
+    if (!rm?.title || !tm) continue;
+    out.reminders.push({ title: String(rm.title).slice(0, 50), time: `${tm[1].padStart(2, "0")}:${tm[2]}`, kind: (["med", "meal", "water", "rest", "checkin", "custom"].includes(rm.kind) ? rm.kind : "custom") as Extraction["reminders"][number]["kind"] });
+  }
   for (const a of arr(r.appointments)) {
     const d = String(a?.date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const t = String(a?.time ?? "09:00").match(/^(\d{1,2}):(\d{2})/);
@@ -246,7 +281,7 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
     out.waterMl = Math.round(
       u.startsWith("ml") ? n : u.startsWith("l") ? n * 1000 : u.startsWith("bottle") ? n * 500 : n * 250,
     );
-  } else if (/\b(drank|had|drink) (some )?water\b/.test(lower)) out.waterMl = 250;
+  } else if (/\b(drank|had) (some |a glass of )?water\b/.test(lower) && !/remind me/.test(lower)) out.waterMl = 250;
 
   // meals
   const meal = t.match(
@@ -286,7 +321,8 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
   else if (/\b(feel(ing)?|i'?m)\s+(awful|terrible|down|sad|bad|low|burn(t|ed) out|exhausted)\b/.test(lower)) out.mood = 2;
 
   // durable memory facts (first-person habit / preference statements)
-  const facts = t.split(/(?<=[.!?])\s+|\s*(?:,\s*)?\b(?:and|but)\s+(?=i\b)/i);
+  // split into sentences, but not after titles like "Dr." / "Mrs." (so "Dr. Jake" stays whole)
+  const facts = t.split(/(?<!\b(?:dr|mr|mrs|ms|st|prof|jr|sr))(?<=[.!?])\s+|\s*(?:,\s*)?\b(?:and|but)\s+(?=i\b)/i);
   for (const s of facts) {
     const m = s.match(
       /^\s*i\s+(usually|always|often|normally|never|tend to|prefer|like|love|hate|don'?t like|can'?t stand|try to|work|live)\s+(.{3,120}?)[.!]?\s*$/i,
@@ -338,11 +374,17 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
         category: /food|meal|snack|drink|fruit|breakfast|dish/i.test(fav[1]) ? "food" : "preference",
       });
   }
+  const rem = parseReminder(t);
+  if (rem) out.reminders.push(rem);
+  const nm = parseNewMed(t);
+  if (nm && !meds.some((m) => m.name.toLowerCase() === nm.name.toLowerCase())) out.newMeds.push(nm);
   const appt = parseAppointment(t, now);
   if (appt) {
     out.appointments.push(appt);
+    const doc = appt.title.match(/^(\w[\w ]*?) · (Dr\. .+)$/);
+    if (doc) out.memories.push({ fact: `Their ${doc[1].toLowerCase() === "dentist" ? "dentist" : doc[1].toLowerCase() + " doctor"} is ${doc[2]}`, category: "people" });
     // the appointment goes on the calendar, not into long-term memory
-    out.memories = out.memories.filter((m) => !/appointment|dentist|check-?up/i.test(m.fact));
+    out.memories = out.memories.filter((m) => !/appointment|check-?up|tomorrow|today/i.test(m.fact));
   }
   return out;
 }
@@ -361,6 +403,8 @@ export function mergeExtractions(a: Extraction, b: Extraction): Extraction {
   if (!out.activity.length) out.activity = b.activity;
   out.symptoms = Array.from(new Set([...out.symptoms.map((s) => s.toLowerCase()), ...b.symptoms]));
   if (!out.appointments.length) out.appointments = b.appointments;
+  if (!out.newMeds.length) out.newMeds = b.newMeds;
+  if (!out.reminders.length) out.reminders = b.reminders;
   out.sleepHours ??= b.sleepHours;
   out.mood ??= b.mood;
   for (const m of b.memories)
@@ -437,4 +481,33 @@ export function parseAppointment(text: string, now = Date.now()): Extraction["ap
   const label = { dental: "Dentist", eye: "Eye exam", lab: "Lab test", foot: "Foot check", checkup: "Check-up", doctor: "Doctor", other: "Appointment" }[kind];
   const name = who ? who.replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/^Dr\. /, "Dr. ") : null;
   return { title: name ? `${label} · ${name}` : label, at, kind };
+}
+
+// ── "remind me to drink water at 3pm" ──
+export function parseReminder(text: string): Extraction["reminders"][number] | null {
+  const m = text.match(/remind me (?:to |about )?(.{2,60}?)\s+(?:at|@|every day at|daily at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/i);
+  if (!m) return null;
+  let h = +m[2] % 24;
+  const mi = m[3] ? +m[3] : 0;
+  if (m[4]) h = (h % 12) + (m[4].toLowerCase().startsWith("p") ? 12 : 0);
+  const what = m[1].replace(/^(to|about)\s+/i, "").trim();
+  const t = what.toLowerCase();
+  const kind = /water|drink|hydrat/.test(t) ? "water" : /pill|med|metformin|insulin|dose|take my/.test(t) ? "med" : /check.?in|journal/.test(t) ? "checkin" : /eat|meal|lunch|dinner|breakfast|snack/.test(t) ? "meal" : /walk|rest|sleep|stretch/.test(t) ? "rest" : "custom";
+  return { title: cap(what), time: `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`, kind };
+}
+
+// ── "I started Paracetamol 500 mg twice a day" ──
+export function parseNewMed(text: string): Extraction["newMeds"][number] | null {
+  const m = text.match(/\b(?:i (?:just )?(?:started|am starting|'m starting|was prescribed|got prescribed|am now on|'m now on)|add (?:a |the )?(?:med(?:ication)?|medicine|pill)(?: called)?:?)\s+([a-z][a-z-]{2,30})\b(?:\s+(\d+(?:\.\d+)?\s?(?:mg|mcg|g|ml|units?|iu)))?/i);
+  if (!m) return null;
+  const t = text.toLowerCase();
+  const times: string[] = [];
+  for (const x of t.matchAll(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/g)) times.push(`${String((+x[1] % 12) + (x[3] === "pm" ? 12 : 0)).padStart(2, "0")}:${x[2] ?? "00"}`);
+  if (!times.length) {
+    if (/three times|3 times|thrice/.test(t)) times.push("08:00", "14:00", "20:00");
+    else if (/twice|2 times|two times|morning and (?:night|evening)/.test(t)) times.push("08:00", "20:00");
+    else if (/once|every (?:morning|day|night|evening)|daily|nightly|at night|before bed|at bedtime/.test(t)) times.push(/night|evening|bed/.test(t) ? "21:00" : "08:00");
+  }
+  if (!m[2] && !times.length) return null; // too vague to add
+  return { name: cap(m[1].toLowerCase()), dose: m[2]?.replace(/\s?(mg|mcg|g|ml)/i, " $1") ?? "", times: times.length ? times : ["08:00"], withFood: /with (food|meals?)/.test(t) };
 }

@@ -6,7 +6,7 @@ export function KeyboardFocus() {
   useEffect(() => {
     const root = document.documentElement;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Tab" || e.key.startsWith("Arrow")) root.dataset.kbd = "1";
+      if (e.key === "Tab") root.dataset.kbd = "1";
     };
     const pointer = () => delete root.dataset.kbd;
     window.addEventListener("keydown", key, true);

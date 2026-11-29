@@ -27,6 +27,8 @@ You tell Kin things in plain words ("glucose 64, had a turkey sandwich, feeling 
 - **Shows you its second brain.** The Memory screen is a living graph: Kin at the centre, your memories clustered by topic, linked to each other and to your meds and appointments. Tap a node to see what it connects to.
 - **Speaks first.** A morning briefing, dose reminders that skip themselves if you've already logged the dose, and a gentle nudge when a pattern shows up.
 - **Prepares you for the doctor.** A one-page summary (glucose stats, adherence, patterns, your questions) and prep notes for each appointment.
+- **Reads photos.** Scan a prescription label, pill bottle, meter screen, meal or appointment card: Gemini reads it through Firebase AI Logic (multimodal) and Kin offers to add the med with its times, log the reading or meal, or book the visit.
+- **Does things, not just talks.** "Dentist tomorrow 10:30 with Dr. Jake" lands on the calendar, "I started Paracetamol 500 mg twice a day" adds the med and its reminders, "remind me to drink water at 3pm" sets a reminder, each with a chip showing what Kin did.
 - **Shows you your day as a little island.** Kin's world turns the dashboard into a floating cartoon island: each friend is one part of your health (Kin is glucose, Sip is water, Pip is meds...) with a live badge, the pond fills as you drink, and every healthy step grows a flower. Tap a friend to see the details and act.
 - **Reacts like a pet.** Kin celebrates when you take every dose or hit your water goal, worries with you on a low, and bounces when you tap him.
 - **Works like a real chat app.** Open any past chat and keep going. Every chat shares one memory, and suggestions are written by the model from what Kin knows about you.

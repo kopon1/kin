@@ -12,7 +12,7 @@ const FORMAT = process.argv[3] ?? "wide";
 const SIZES = { wide: [1920, 1080], square: [1080, 1080], vertical: [1080, 1920] };
 const [VW, VH] = SIZES[FORMAT];
 const URL = (process.env.PROMO_URL ?? "http://127.0.0.1:4173/promo/") + `?capture=1&format=${FORMAT}`;
-const FPS = 60;
+const FPS = Number(process.env.FPS ?? 60);
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9333;
 const frames = mkdtempSync(join(tmpdir(), "kin-promo-"));
