@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { AnimatePresence, motion } from "motion/react";
 import { Activity, Droplet, Droplets, Moon, NotebookPen, Pill, Smile, Thermometer, Trash2, Utensils } from "lucide-react";
 import { db, getProfile } from "@/lib/db";
 import { useProfile } from "@/lib/hooks";
@@ -7,6 +8,7 @@ import { DAY, fmtTime, relDay } from "@/lib/time";
 import type { LogEntry, LogType } from "@/lib/types";
 import { band, bandLabel, bandTone, fromMgdl, toMgdl, unitLabel } from "@/lib/units";
 import { assessSafety, type SafetyAlert } from "@/lib/safety";
+import { kinReact } from "@/lib/kinBus";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Field, Input } from "@/components/ui/Field";
@@ -132,12 +134,18 @@ export function QuickAdd({ open, onClose }: { open: boolean; onClose: () => void
     else e.text = text;
     if (type === "meal") e.mealType = (["breakfast", "lunch", "dinner", "snack"].find((m) => text.toLowerCase().includes(m)) as LogEntry["mealType"]) ?? undefined;
     await db.logs.add(e);
+    if (type === "glucose") {
+      const b = band(e.value!, p?.targetLow, p?.targetHigh);
+      kinReact(b === "in" ? "success" : b === "high" ? "surprise" : "sad", b === "in" ? "In range. Nice!" : b === "high" ? "A bit high, noted" : "Let's treat this low");
+    } else kinReact("success", type === "water" ? `+${e.value} ml` : "Logged");
     setVal("");
     setText("");
     if (type !== "glucose" || !assessSafety("", [e.value!])) onClose();
   };
 
   const numeric = ["glucose", "water", "activity", "sleep"].includes(type);
+  const mgLive = type === "glucose" && val ? toMgdl(parseFloat(val), units) : NaN;
+  const liveBand = isFinite(mgLive) && mgLive >= 20 && mgLive <= 700 ? band(mgLive, profile?.targetLow, profile?.targetHigh) : null;
   return (
     <Sheet open={open} onClose={() => { setAlert(null); onClose(); }} title="Quick add">
       <div className="space-y-4">
@@ -146,19 +154,47 @@ export function QuickAdd({ open, onClose }: { open: boolean; onClose: () => void
             <Chip key={t} selected={type === t} onClick={() => { setType(t); setAlert(null); }} icon={META[t].icon}>{META[t].label}</Chip>
           ))}
         </div>
-        {numeric && (
-          <Field label={type === "glucose" ? `Reading (${unitLabel(units)})` : type === "water" ? "Amount (ml)" : type === "activity" ? "Minutes" : "Hours slept"}>
-            {(id) => <Input id={id} type="number" inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} placeholder={type === "glucose" ? (units === "mmol" ? "6.4" : "118") : type === "water" ? "250" : type === "activity" ? "20" : "7"} />}
+        {type === "glucose" ? (
+          <div>
+            <label htmlFor="qa-glucose" className="text-[13px] font-medium text-ink-soft">Reading</label>
+            <div className="mt-1.5 flex items-center gap-3 rounded-[20px] bg-bg-soft px-5 py-3 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-ink/15">
+              <input
+                id="qa-glucose"
+                type="number"
+                inputMode="decimal"
+                autoFocus
+                value={val}
+                onChange={(e) => setVal(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && save()}
+                placeholder={units === "mmol" ? "6.4" : "118"}
+                className="w-full min-w-0 bg-transparent font-display text-[40px] leading-none font-semibold tracking-[-0.03em] outline-none placeholder:text-ink-soft/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <span className="shrink-0 text-[15px] font-medium text-ink-soft">{unitLabel(units)}</span>
+              <AnimatePresence mode="popLayout">
+                {liveBand && (
+                  <motion.span key={liveBand} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: "spring", damping: 18, stiffness: 400 }}>
+                    <Chip tone={bandTone[liveBand]} className="h-8 shrink-0 text-[13px]">{bandLabel[liveBand]}</Chip>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        ) : numeric && (
+          <Field label={type === "water" ? "Amount (ml)" : type === "activity" ? "Minutes" : "Hours slept"}>
+            {(id) => <Input id={id} type="number" inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} placeholder={type === "water" ? "250" : type === "activity" ? "20" : "7"} />}
           </Field>
         )}
         {type === "water" && (
           <div className="flex gap-2">{[250, 500, 750].map((m) => <Chip key={m} onClick={() => setVal(String(m))}>{m} ml</Chip>)}</div>
         )}
         {type === "glucose" && (
-          <div className="flex flex-wrap gap-2">
-            {(["fasting", "before_meal", "after_meal", "bedtime", "random"] as const).map((c) => (
-              <Chip key={c} selected={ctx === c} onClick={() => setCtx(c)}>{c.replace("_", " ")}</Chip>
-            ))}
+          <div>
+            <p className="text-[13px] font-medium text-ink-soft">When was this?</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {([["fasting", "Fasting"], ["before_meal", "Before a meal"], ["after_meal", "After a meal"], ["bedtime", "Bedtime"], ["random", "Other"]] as const).map(([c, l]) => (
+                <Chip key={c} selected={ctx === c} onClick={() => setCtx(c)}>{l}</Chip>
+              ))}
+            </div>
           </div>
         )}
         {(type === "meal" || type === "symptom" || type === "note" || type === "activity") && (
@@ -168,7 +204,7 @@ export function QuickAdd({ open, onClose }: { open: boolean; onClose: () => void
         )}
         {type === "meal" && <div className="flex flex-wrap gap-2">{["Breakfast: ", "Lunch: ", "Dinner: ", "Snack: "].map((m) => <Chip key={m} onClick={() => setText(m)}>{m.replace(": ", "")}</Chip>)}</div>}
         {alert && <SafetyCard alert={alert} />}
-        <Button className="w-full" onClick={save}>{alert ? "Log another" : "Save"}</Button>
+        <Button className="w-full" onClick={save} disabled={!alert && (numeric ? !val.trim() && type === "glucose" : !text.trim())}>{alert ? "Log another" : "Save"}</Button>
       </div>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { useProfile } from "@/lib/hooks";
@@ -25,8 +25,11 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const [days, setDays] = useState<(typeof RANGES)[number]>(14);
   const [adding, setAdding] = useState(false);
   const since = Date.now() - days * DAY;
-  const logs = useLiveQuery(() => db.logs.where("at").above(since - 1).filter((l) => l.type === "glucose" && typeof l.value === "number").sortBy("at"), [days], [] as LogEntry[]);
+  const all = useLiveQuery(() => db.logs.where("at").above(since - days * DAY).filter((l) => l.type === "glucose" && typeof l.value === "number").sortBy("at"), [days], [] as LogEntry[]);
+  const logs = all.filter((l) => l.at >= since);
   const s = glucoseStatsFrom(logs, lo, hi);
+  const prev = glucoseStatsFrom(all.filter((l) => l.at < since), lo, hi);
+  const [hover, setHover] = useState<number | null>(null);
 
   const byCtx = useMemo(() => {
     const m = new Map<string, number[]>();
@@ -43,7 +46,17 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const yMin = Math.min(50, ...logs.map((l) => l.value!)) - 5;
   const x = (t: number) => PL + ((t - since) / (days * DAY)) * (W - PL - PR);
   const y = (v: number) => PT + (1 - (v - yMin) / (yMax - yMin)) * (H - PT - PB);
-  const path = logs.map((l, i) => `${i ? "L" : "M"}${x(l.at).toFixed(1)} ${y(l.value!).toFixed(1)}`).join(" ");
+  const pts = logs.map((l) => [x(l.at), y(l.value!)] as const);
+  const path = smooth(pts);
+  const area = pts.length ? `${path} L${pts[pts.length - 1][0].toFixed(1)} ${H - PB} L${pts[0][0].toFixed(1)} ${H - PB} Z` : "";
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    let best = 0;
+    pts.forEach((p, i) => Math.abs(p[0] - px) < Math.abs(pts[best][0] - px) && (best = i));
+    setHover(pts.length ? best : null);
+  };
+  const hv = hover != null ? logs[hover] : null;
   const ticks = [lo, hi, 250].filter((v) => v < yMax);
 
   return (
@@ -71,8 +84,15 @@ export function Glucose({ onBack }: { onBack: () => void }) {
           {logs.length < 2 ? (
             <p className="p-6 text-center text-[14px] text-ink-soft">Not enough readings yet. Tell Kin your number, or tap Reading.</p>
           ) : (
-            <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Glucose chart with your target range shaded">
-              <rect x={PL} y={y(hi)} width={W - PL - PR} height={y(lo) - y(hi)} rx={8} fill="#45C37B" opacity={0.12} />
+            <div className="relative">
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none" role="img" aria-label="Glucose chart with your target range shaded" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+              <defs>
+                <linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#4DACFF" stopOpacity="0.22" />
+                  <stop offset="1" stopColor="#4DACFF" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <rect x={PL} y={y(hi)} width={W - PL - PR} height={y(lo) - y(hi)} rx={8} fill="#45C37B" opacity={0.1} />
               {ticks.map((v) => (
                 <g key={v}>
                   <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="#D9D6D0" strokeDasharray="3 4" />
@@ -83,13 +103,40 @@ export function Glucose({ onBack }: { onBack: () => void }) {
                 const t = since + i * DAY;
                 return <text key={i} x={x(t)} y={H - 4} textAnchor={i === days ? "end" : i === 0 ? "start" : "middle"} fontSize={10.5} fill="#8b8986">{new Date(t).toLocaleDateString([], { month: "numeric", day: "numeric" })}</text>;
               })}
-              <motion.path d={path} fill="none" stroke="#4DACFF" strokeWidth={2} strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.19, 1, 0.22, 1] }} />
-              {logs.map((l) => (
-                <circle key={l.id} cx={x(l.at)} cy={y(l.value!)} r={days === 30 ? 2.6 : 3.4} fill={DOT[band(l.value!, lo, hi)]} stroke="#fff" strokeWidth={1.2}>
-                  <title>{`${fromMgdl(l.value!, units)} ${unitLabel(units)} · ${relDay(l.at)} ${fmtTime(l.at)}`}</title>
-                </circle>
+              <motion.path key={`a${days}`} d={area} fill="url(#g-area)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />
+              <motion.path key={`l${days}`} d={path} fill="none" stroke="#4DACFF" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.19, 1, 0.22, 1] }} />
+              {hv && <line x1={x(hv.at)} x2={x(hv.at)} y1={PT} y2={H - PB} stroke="#121212" strokeOpacity={0.15} strokeWidth={1} />}
+              {logs.map((l, i) => (
+                <motion.circle
+                  key={l.id}
+                  cx={x(l.at)}
+                  cy={y(l.value!)}
+                  r={hover === i ? 6 : days === 30 ? 2.6 : 3.4}
+                  fill={DOT[band(l.value!, lo, hi)]}
+                  stroke="#fff"
+                  strokeWidth={hover === i ? 2.5 : 1.2}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.4 + (i / logs.length) * 0.7, duration: 0.2 }}
+                />
               ))}
             </svg>
+            <AnimatePresence>
+              {hv && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.12 }}
+                  className="pointer-events-none absolute top-0 rounded-[12px] bg-ink px-2.5 py-1.5 text-white shadow-lg"
+                  style={{ left: `${(x(hv.at) / W) * 100}%`, transform: `translateX(${x(hv.at) / W > 0.8 ? "-100%" : x(hv.at) / W < 0.2 ? "0" : "-50%"})` }}
+                >
+                  <p className="font-display text-[16px] leading-tight font-semibold">{fromMgdl(hv.value!, units)} <span className="text-[11px] font-medium opacity-70">{unitLabel(units)}</span></p>
+                  <p className="text-[11px] opacity-70 whitespace-nowrap">{relDay(hv.at)} {fmtTime(hv.at)}{hv.context && hv.context !== "random" ? ` · ${CTX_LABEL[hv.context]}` : ""}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            </div>
           )}
           <div className="mt-2 flex flex-wrap gap-3 px-1 text-[12px] text-ink-soft">
             <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-green" /> In range {fromMgdl(lo, units)} to {fromMgdl(hi, units)}</span>
@@ -100,19 +147,29 @@ export function Glucose({ onBack }: { onBack: () => void }) {
 
         {/* Stats */}
         {s.count > 0 && (
-          <section className="grid grid-cols-2 gap-3 @2xl:grid-cols-4" aria-label="Summary">
+          <section className="grid grid-cols-2 gap-3 @2xl:grid-cols-4" aria-label={`Summary, compared with the ${days} days before`}>
             {[
-              { l: "Average", v: `${fromMgdl(s.avg, units)}`, u: unitLabel(units) },
-              { l: "Time in range", v: `${s.tir}%`, u: `${s.count} readings` },
-              { l: "Lowest", v: `${fromMgdl(s.min, units)}`, u: unitLabel(units) },
-              { l: "Highest", v: `${fromMgdl(s.max, units)}`, u: unitLabel(units) },
-            ].map((c) => (
-              <div key={c.l} className="rounded-[22px] bg-bg-soft p-4">
-                <p className="text-[13px] font-medium text-ink-soft">{c.l}</p>
-                <p className="mt-1 font-display text-[26px] leading-none font-semibold tracking-[-0.02em]">{c.v}</p>
-                <p className="mt-1 text-[12px] text-ink-soft">{c.u}</p>
-              </div>
-            ))}
+              { l: "Average", v: fromMgdl(s.avg, units), u: unitLabel(units), d: prev.count ? s.avg - prev.avg : null, good: "down" as const },
+              { l: "Time in range", v: `${s.tir}%`, u: `${s.count} readings`, d: prev.count ? s.tir - prev.tir : null, good: "up" as const, pct: true },
+              { l: "Lowest", v: fromMgdl(s.min, units), u: unitLabel(units), d: null },
+              { l: "Highest", v: fromMgdl(s.max, units), u: unitLabel(units), d: null },
+            ].map((c, i) => {
+              const better = c.d == null || c.d === 0 ? null : (c.good === "down") === c.d < 0;
+              return (
+                <motion.div key={c.l} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i, duration: 0.5, ease: [0.19, 1, 0.22, 1] }} className="rounded-[22px] bg-bg-soft p-4">
+                  <p className="text-[13px] font-medium text-ink-soft">{c.l}</p>
+                  <p className="mt-1 font-display text-[28px] leading-none font-semibold tracking-[-0.02em]">{c.v}</p>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[12px]">
+                    <span className="text-ink-soft">{c.u}</span>
+                    {c.d != null && c.d !== 0 && (
+                      <span className={cn("rounded-full px-1.5 py-px font-semibold", better ? "bg-[#e6f6ec] text-green-ink" : "bg-[#fff1e6] text-orange-ink")}>
+                        {c.d > 0 ? "▲" : "▼"} {Math.abs(c.pct ? c.d : fromMgdl(Math.abs(c.d), units))}{c.pct ? "%" : ""}
+                      </span>
+                    )}
+                  </div>
+                </motion.div>
+              );
+            })}
           </section>
         )}
 
@@ -150,24 +207,54 @@ export function Glucose({ onBack }: { onBack: () => void }) {
         {/* Readings */}
         <section aria-label="All readings">
           <h2 className="px-1 font-display text-[18px] font-semibold">Readings</h2>
-          <ul className="mt-2 space-y-2">
-            {[...logs].reverse().slice(0, 60).map((l) => {
-              const b = band(l.value!, lo, hi);
-              return (
-                <li key={l.id} className="flex items-center gap-3 rounded-[18px] bg-bg-soft px-4 py-3">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[b] }} />
-                  <span className="font-display text-[18px] font-semibold">{fromMgdl(l.value!, units)}</span>
-                  <span className="text-[12.5px] text-ink-soft">{unitLabel(units)}</span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink-soft">{l.context && l.context !== "random" ? CTX_LABEL[l.context] : ""}</span>
-                  <span className="text-[13px] text-ink-soft">{relDay(l.at)} {fmtTime(l.at)}</span>
-                  <Chip tone={bandTone[b]} className="hidden h-7 text-[12px] @md:inline-flex">{bandLabel[b]}</Chip>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="mt-2 space-y-4">
+            {groupByDay([...logs].reverse().slice(0, 80)).map(([day, items]) => (
+              <div key={day}>
+                <p className="px-1 pb-1.5 text-[12.5px] font-semibold text-ink-soft">{day}</p>
+                <ul className="overflow-hidden rounded-[20px] bg-bg-soft">
+                  {items.map((l) => {
+                    const b = band(l.value!, lo, hi);
+                    return (
+                      <li key={l.id} className="flex items-center gap-3 border-b border-white px-4 py-3 last:border-0">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: DOT[b] }} />
+                        <span className="w-[64px] text-[13px] text-ink-soft tabular-nums">{fmtTime(l.at)}</span>
+                        <span className="font-display text-[18px] font-semibold tabular-nums">{fromMgdl(l.value!, units)}</span>
+                        <span className="text-[12.5px] text-ink-soft">{unitLabel(units)}</span>
+                        <span className="min-w-0 flex-1 truncate text-right text-[13px] text-ink-soft">{l.context && l.context !== "random" ? CTX_LABEL[l.context] : ""}</span>
+                        <Chip tone={bandTone[b]} className="hidden h-7 text-[12px] @md:inline-flex">{bandLabel[b]}</Chip>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
       <QuickAdd open={adding} onClose={() => setAdding(false)} />
     </div>
   );
+}
+
+/** Smooth curve through points (Catmull-Rom → cubic Bézier, gentle tension). */
+function smooth(p: readonly (readonly [number, number])[]) {
+  if (!p.length) return "";
+  let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] ?? p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] ?? p2;
+    const t = 0.18;
+    const c1 = [p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t];
+    const c2 = [p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function groupByDay(items: LogEntry[]) {
+  const m = new Map<string, LogEntry[]>();
+  for (const l of items) {
+    const k = relDay(l.at);
+    m.set(k, [...(m.get(k) ?? []), l]);
+  }
+  return [...m.entries()];
 }

@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import type { KinReaction, KinReactDetail } from "@/lib/kinBus";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { BODY_PATH, FACE_PATH, HIGHLIGHT_PATH, EYE, COLORS } from "./shapes";
@@ -19,6 +20,12 @@ export interface KinProps {
   peekRepeat?: boolean;
   className?: string;
   title?: string;
+  /** react to app events sent with kinReact() */
+  listen?: boolean;
+  /** tapping plays reactions (rapid taps celebrate) */
+  playful?: boolean;
+  /** play a reaction whenever this object changes */
+  react?: { kind: KinReaction; key: number } | null;
 }
 
 const VB = { x: -30, y: -40, w: 260, h: 310 };
@@ -45,6 +52,9 @@ export function Kin({
   peekRepeat = false,
   className,
   title = "Kin",
+  listen = false,
+  playful = false,
+  react,
 }: KinProps) {
   const scope = useRef<SVGSVGElement>(null);
   const uid = "k" + useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -382,18 +392,194 @@ export function Kin({
     };
   }, [followPointer, mood]);
 
-  // ── Tap: squish and elastic spring ───────────────────────────────────────
+  // ── Water life: bubbles, gloss sweep and a jelly wobble so Kin never looks static ──
+  useEffect(() => {
+    const el = scope.current;
+    if (!el || prefersReducedMotion() || mood === "sleepy") return;
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<SVGElement>(".k-bubble", el).forEach((b, i) => {
+        const side = Number(b.getAttribute("cx")) < 100 ? -1 : Number(b.getAttribute("cx")) > 100 ? 1 : 0;
+        gsap.fromTo(
+          b,
+          { y: 0, x: 0, opacity: 0, scale: 0.4, transformOrigin: "50% 50%" },
+          {
+            keyframes: [
+              { opacity: 0.55, scale: 1, duration: 0.5, ease: "sine.out" },
+              { opacity: 0, duration: 0.6, delay: 1.4, ease: "sine.in" },
+            ],
+            y: side === 0 ? -150 : -110 - i * 6,
+            x: side * -6,
+            duration: 2.6,
+            repeat: -1,
+            repeatDelay: 1.2 + i * 0.7,
+            delay: i * 0.9,
+            ease: "sine.inOut",
+          },
+        );
+      });
+      gsap.fromTo(
+        ".k-gloss",
+        { x: 0, opacity: 0 },
+        { keyframes: [{ opacity: 0.22, duration: 0.3 }, { opacity: 0, duration: 0.4, delay: 0.5 }], x: 280, duration: 1.2, ease: "power1.inOut", repeat: -1, repeatDelay: 5.5, delay: 2 },
+      );
+      const bob = el.querySelector(".k-bob");
+      gsap.timeline({ repeat: -1, repeatDelay: 4.2, delay: 3 })
+        .to(bob, { skewX: 3, scaleY: 0.98, svgOrigin: GROUND, duration: 0.18, ease: "sine.out" })
+        .to(bob, { skewX: -2.2, scaleY: 1.01, svgOrigin: GROUND, duration: 0.22, ease: "sine.inOut" })
+        .to(bob, { skewX: 1, scaleY: 1, svgOrigin: GROUND, duration: 0.2, ease: "sine.inOut" })
+        .to(bob, { skewX: 0, svgOrigin: GROUND, duration: 0.3, ease: "sine.out" });
+    }, el);
+    return () => ctx.revert();
+  }, [mood]);
+
+  // ── One-shot reactions (success, celebrate, oops, sad, love, surprise) ───
+  // Layered on the .k-squish group and the face, so the mood loop keeps running underneath.
+  const moodRef = useRef(mood);
+  moodRef.current = mood;
+  const reactTl = useRef<gsap.core.Timeline | null>(null);
+  const play = useCallback((kind: KinReaction) => {
+    const s = scope.current;
+    if (!s) return;
+    const $ = (c: string) => s.querySelector(c);
+    const sq = $(".k-squish");
+    const f = {
+      open: $(".k-eyes-open"), happy: $(".k-eyes-happy"), closed: $(".k-eyes-closed"),
+      smile: $(".k-mouth-smile"), frown: $(".k-mouth-frown"), grin: $(".k-mouth-grin"), o: $(".k-mouth-o"),
+      cheeks: $(".k-cheeks"), brows: $(".k-brows"), eyes: $(".k-eyes"),
+    };
+    const confetti = gsap.utils.toArray<SVGElement>(".k-confetti", s);
+    const heart = $(".k-heart");
+    const sweat = $(".k-sweat");
+    type Face = { eyes: "open" | "happy" | "closed"; mouth: "smile" | "grin" | "frown" | "o"; cheeks?: boolean; brows?: boolean };
+    const faceVars = (x: Face) => [
+      [f.open, x.eyes === "open"], [f.happy, x.eyes === "happy"], [f.closed, x.eyes === "closed"],
+      [f.smile, x.mouth === "smile"], [f.grin, x.mouth === "grin"], [f.frown, x.mouth === "frown"], [f.o, x.mouth === "o"],
+      [f.cheeks, !!x.cheeks], [f.brows, !!x.brows],
+    ] as const;
+    const m = moodRef.current;
+    const moodFace: Face = {
+      eyes: m === "happy" || m === "celebrate" ? "happy" : m === "sleepy" ? "closed" : "open",
+      mouth: m === "concerned" ? "frown" : m === "happy" || m === "celebrate" ? "grin" : "smile",
+      cheeks: m === "happy" || m === "celebrate",
+      brows: m === "concerned",
+    };
+    const setFace = (tl: gsap.core.Timeline, x: Face, at: number | string) =>
+      faceVars(x).forEach(([el, on]) => el && tl.set(el, { opacity: on ? 1 : 0 }, at));
+
+    reactTl.current?.progress(1).kill();
+    const tl = gsap.timeline();
+    reactTl.current = tl;
+    const reduced = prefersReducedMotion();
+    const O = { svgOrigin: GROUND };
+    const burst = (n: number, dist: number, at: string | number) =>
+      confetti.slice(0, n).forEach((c, i) => {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        tl.fromTo(c, { x: 0, y: -10, scale: 0.2, opacity: 1, rotation: 0, transformOrigin: "50% 50%" },
+          { x: Math.cos(a) * dist, y: Math.sin(a) * dist * 0.7 - 30, scale: 1, rotation: i % 2 ? 120 : -120, duration: 0.55, ease: "expo.out" }, at)
+          .to(c, { opacity: 0, duration: 0.25 }, `>-0.15`);
+      });
+
+    const splash = (at: string | number, big = false) =>
+      gsap.utils.toArray<SVGElement>(".k-splash", s).forEach((d, i) => {
+        const side = Number(d.getAttribute("data-side"));
+        const far = i % 2 ? 1 : 0.6;
+        tl.fromTo(d, { x: 0, y: 0, opacity: 1, scale: big ? 1.2 : 0.9, transformOrigin: "50% 50%" },
+          { keyframes: [{ x: side * 22 * far, y: -22 * far, duration: 0.18, ease: "power2.out" }, { x: side * 34 * far, y: 0, opacity: 0, duration: 0.24, ease: "power2.in" }] }, at);
+      });
+
+    if (kind === "success") {
+      setFace(tl, { eyes: "happy", mouth: "grin", cheeks: true }, 0);
+      if (!reduced)
+        tl.to(sq, { scaleY: 0.86, scaleX: 1.1, ...O, duration: 0.09, ease: "power2.in" }, 0)
+          .to(sq, { y: -28, scaleY: 1.06, scaleX: 0.96, ...O, duration: 0.24, ease: "power2.out" })
+          .addLabel("peak")
+          .to(sq, { y: 0, scaleY: 1, scaleX: 1, ...O, duration: 0.2, ease: "power2.in" })
+          .addLabel("land")
+          .to(sq, { scaleY: 0.92, scaleX: 1.06, ...O, duration: 0.06 })
+          .to(sq, { scaleY: 1, scaleX: 1, ...O, duration: 0.5, ease: "elastic.out(1, 0.4)" });
+      if (!reduced) {
+        burst(6, 95, "peak-=0.1");
+        splash("land");
+      }
+      setFace(tl, moodFace, 1.3);
+    } else if (kind === "celebrate") {
+      setFace(tl, { eyes: "happy", mouth: "grin", cheeks: true }, 0);
+      if (!reduced)
+        tl.to(sq, { scaleY: 0.82, scaleX: 1.12, ...O, duration: 0.12, ease: "power2.in" }, 0)
+          .to(sq, { y: -52, scaleY: 1.08, scaleX: 0.94, ...O, duration: 0.32, ease: "power3.out" })
+          .addLabel("peak")
+          .to(sq, { rotation: 360, svgOrigin: "100 150", duration: 0.5, ease: "power2.inOut" }, "peak-=0.2")
+          .to(sq, { y: 0, scaleY: 1, scaleX: 1, ...O, duration: 0.24, ease: "power2.in" }, "peak+=0.25")
+          .addLabel("land")
+          .to(sq, { scaleY: 0.9, scaleX: 1.08, ...O, duration: 0.07 })
+          .to(sq, { scaleY: 1, scaleX: 1, ...O, duration: 0.6, ease: "elastic.out(1, 0.35)" })
+          .set(sq, { rotation: 0, svgOrigin: "100 150" });
+      if (!reduced) {
+        burst(confetti.length, 140, "peak-=0.1");
+        splash("land", true);
+      }
+      setFace(tl, moodFace, 1.9);
+    } else if (kind === "oops") {
+      setFace(tl, { eyes: "open", mouth: "o", brows: true }, 0);
+      if (!reduced) {
+        tl.to(sq, { keyframes: { x: [0, -7, 7, -5, 5, -2, 0] }, duration: 0.5, ease: "none" }, 0.05);
+        if (sweat) tl.fromTo(sweat, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.2 }, 0.1).to(sweat, { y: 18, opacity: 0, duration: 0.6, ease: "power1.in" }, 0.6);
+      }
+      setFace(tl, moodFace, 1.3);
+    } else if (kind === "sad") {
+      setFace(tl, { eyes: "open", mouth: "frown", brows: true }, 0);
+      tl.to(f.eyes, { y: 3, duration: 0.3 }, 0);
+      if (!reduced) tl.to(sq, { y: 5, scaleY: 0.95, scaleX: 1.03, ...O, duration: 0.5, ease: "power2.out" }, 0).to(sq, { y: 0, scaleY: 1, scaleX: 1, ...O, duration: 0.5, ease: "power2.inOut" }, 1.5);
+      tl.to(f.eyes, { y: 0, duration: 0.3 }, 1.6);
+      setFace(tl, moodFace, 1.9);
+    } else if (kind === "love") {
+      setFace(tl, { eyes: "happy", mouth: "smile", cheeks: true }, 0);
+      if (!reduced) {
+        tl.to(sq, { scale: 1.07, ...O, duration: 0.14, yoyo: true, repeat: 3, ease: "sine.inOut" }, 0);
+        if (heart) tl.fromTo(heart, { opacity: 0, y: 10, scale: 0.4, transformOrigin: "50% 50%" }, { opacity: 1, y: -18, scale: 1, duration: 0.45, ease: "back.out(2)" }, 0.05).to(heart, { y: -48, opacity: 0, duration: 0.6, ease: "power1.in" }, 0.9);
+      }
+      setFace(tl, moodFace, 1.4);
+    } else if (kind === "surprise") {
+      setFace(tl, { eyes: "open", mouth: "o" }, 0);
+      tl.fromTo(f.eyes, { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.25, duration: 0.12, yoyo: true, repeat: 1, repeatDelay: 0.35, ease: "power2.out" }, 0);
+      if (!reduced) tl.to(sq, { y: -14, ...O, duration: 0.14, ease: "power2.out" }, 0).to(sq, { y: 0, ...O, duration: 0.45, ease: "bounce.out" });
+      setFace(tl, moodFace, 0.9);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!listen) return;
+    const on = (e: Event) => play((e as CustomEvent<KinReactDetail>).detail.kind);
+    window.addEventListener("kin:react", on);
+    return () => window.removeEventListener("kin:react", on);
+  }, [listen, play]);
+  useEffect(() => {
+    if (react) play(react.kind);
+  }, [react, play]);
+
+  // ── Tap: squish; playful Kins react, and rapid taps make him celebrate ──
+  const taps = useRef<number[]>([]);
   const handleTap = () => {
-    const bob = scope.current?.querySelector(".k-squish");
-    if (bob)
-      gsap
-        .timeline()
-        .to(bob, { scaleY: 0.85, scaleX: 1.12, svgOrigin: GROUND, duration: 0.08, ease: "power2.out" })
-        .to(bob, { scaleY: 1, scaleX: 1, svgOrigin: GROUND, duration: 0.7, ease: "elastic.out(1, 0.4)" });
+    if (playful) {
+      const now = performance.now();
+      taps.current = [...taps.current.filter((t) => now - t < 1400), now];
+      const n = taps.current.length;
+      if (n >= 4) {
+        taps.current = [];
+        play("celebrate");
+      } else play((["love", "success", "surprise"] as const)[(n - 1) % 3]);
+    } else {
+      const bob = scope.current?.querySelector(".k-squish");
+      if (bob)
+        gsap
+          .timeline()
+          .to(bob, { scaleY: 0.85, scaleX: 1.12, svgOrigin: GROUND, duration: 0.08, ease: "power2.out" })
+          .to(bob, { scaleY: 1, scaleX: 1, svgOrigin: GROUND, duration: 0.7, ease: "elastic.out(1, 0.4)" });
+    }
     onTap?.();
   };
 
-  const interactive = !!onTap;
+  const interactive = !!onTap || playful;
   return (
     <svg
       ref={scope}
@@ -402,7 +588,7 @@ export function Kin({
       height={(size * VB.h) / VB.w}
       className={className}
       role={interactive ? "button" : "img"}
-      aria-label={interactive ? `${title}, tap to say hi` : title}
+      aria-label={interactive ? `${title}, tap to play` : title}
       tabIndex={interactive ? 0 : undefined}
       onClick={interactive ? handleTap : undefined}
       onKeyDown={
@@ -415,7 +601,8 @@ export function Kin({
             }
           : undefined
       }
-      style={{ overflow: "visible", cursor: interactive ? "pointer" : undefined }}
+      style={{ overflow: "visible", cursor: interactive ? "pointer" : undefined, touchAction: "manipulation" }}
+      data-kin-listen={listen ? "" : undefined}
     >
       {/* extras: z's, thinking dots, confetti */}
       <g className="k-extras">
@@ -436,6 +623,13 @@ export function Kin({
         {[0, 1, 2].map((i) => (
           <circle key={i} className="k-dot" cx={176 + i * 14} cy={66} r={5} fill={COLORS.limb} opacity={0} />
         ))}
+        {/* splash droplets at the feet when Kin lands */}
+        {[-1, -1, 1, 1].map((side, i) => (
+          <path key={i} className="k-splash" data-side={side} data-i={i} transform="translate(100 250)" d="M0 -6 C3 -2 5 1 5 3 A5 5 0 0 1 -5 3 C-5 1 -3 -2 0 -6 Z" fill="#8CC8FF" opacity={0} />
+        ))}
+        {/* reaction extras: heart (love) and sweat drop (oops) */}
+        <path className="k-heart" transform="translate(152 52)" d="M0 6 C-10 -4 -18 4 -12 12 L0 24 L12 12 C18 4 10 -4 0 6 Z" fill="#FF6B8A" opacity={0} />
+        <path className="k-sweat" transform="translate(168 96)" d="M0 -10 C4 -3 7 2 7 6 A7 7 0 0 1 -7 6 C-7 2 -4 -3 0 -10 Z" fill="#9AD4FF" opacity={0} />
         <g transform="translate(100 100)">
           {Array.from({ length: 10 }).map((_, i) => {
             const fill = ["#FFD27A", "#FF5A1F", "#7EC4FF", "#45C37B", "#F1EAE0"][i % 5];
@@ -489,6 +683,15 @@ export function Kin({
             </clipPath>
             <path className="k-body" d={BODY_PATH} fill={COLORS.bodyShade} />
             <path d={BODY_PATH} fill={COLORS.body} clipPath={`url(#${uid}-b)`} transform="translate(-9 -7)" />
+            {/* water life: bubbles rising in the rim and a gloss sweep, clipped to the droplet */}
+            <g clipPath={`url(#${uid}-b)`} className="k-water">
+              {[
+                [44, 6], [52, 4.5], [150, 5.5], [158, 4], [100, 3.5],
+              ].map(([cx, r], i) => (
+                <circle key={i} className="k-bubble" cx={cx} cy={196} r={r} fill="#FFFFFF" opacity={0} />
+              ))}
+              <rect className="k-gloss" x={-60} y={0} width={34} height={240} fill="#FFFFFF" opacity={0} transform="skewX(-20)" />
+            </g>
             <path className="k-face" d={FACE_PATH} fill={COLORS.faceShade} />
             <path d={FACE_PATH} fill={COLORS.face} clipPath={`url(#${uid}-f)`} transform="translate(-6 -5)" />
             <path d={HIGHLIGHT_PATH} fill={COLORS.highlight} />

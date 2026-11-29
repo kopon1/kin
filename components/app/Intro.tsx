@@ -33,6 +33,17 @@ const NODES: { icon: React.ReactNode; tone: IconTone; deg: number; label: string
 ];
 const SPARKS = 14;
 
+// Periodic wave from x=-3W..3W (wavelength WL) filled down to y=+260, so sliding it by WL loops seamlessly.
+const WL = 56;
+function wavePath(amp: number, phase = 0) {
+  let d = `M${-3 * RING} 260 L${-3 * RING} 0`;
+  for (let x = -3 * RING; x <= 3 * RING; x += WL / 2) {
+    const up = Math.round((x + phase) / (WL / 2)) % 2 === 0;
+    d += ` Q${x + WL / 4} ${up ? -amp : amp} ${x + WL / 2} 0`;
+  }
+  return `${d} L${3 * RING} 260 Z`;
+}
+
 const rad = (d: number) => (d * Math.PI) / 180;
 const pos = (deg: number, r: number) => ({ x: Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
 const pct = (v: number) => `${((v + U / 2) / U) * 100}%`;
@@ -94,6 +105,15 @@ export function Intro() {
       });
       gsap.set(".i-letter", { yPercent: 110 });
       gsap.set(".i-sub", { autoAlpha: 0, y: 8 });
+      gsap.set(".i-water", { y: RING + 8 });
+      // waves slide forever (one wavelength per loop = seamless)
+      gsap.to(".i-wave-front", { x: -WL, duration: 1.1, ease: "none", repeat: -1 });
+      gsap.to(".i-wave-back", { x: WL, duration: 1.7, ease: "none", repeat: -1 });
+      q(".i-bub").forEach((b, i) =>
+        gsap.fromTo(b, { y: 0, opacity: 0 }, { keyframes: [{ opacity: 0.8, duration: 0.3 }, { opacity: 0, duration: 0.3, delay: 0.5 }], y: -70, duration: 1.1, repeat: -1, delay: 0.5 + i * 0.35, ease: "sine.in" }),
+      );
+      const pctEl = el.querySelector(".i-pct");
+      const prog = { v: 0 };
 
       const tl = gsap.timeline({ defaults: { ease: "expo.out" }, onComplete: finish });
       tlRef.current = tl;
@@ -107,6 +127,10 @@ export function Intro() {
         .to(".i-kin", { scaleY: 0.86, scaleX: 1.12, duration: 0.1, ease: "power2.out", transformOrigin: "50% 100%" }, 0.88)
         .to(".i-kin", { scaleY: 1, scaleX: 1, duration: 0.5, ease: "elastic.out(1, 0.4)" }, 0.98)
         .to(".i-letter", { yPercent: 0, duration: 0.8, stagger: 0.05 }, 0.5)
+
+        // loading: water rises 0 → 100% while the parts connect
+        .to(".i-water", { y: -RING + 6, duration: 2.1, ease: "power1.inOut" }, 0.25)
+        .to(prog, { v: 100, duration: 2.1, ease: "power1.inOut", onUpdate: () => pctEl && (pctEl.textContent = `${Math.round(prog.v)}%`) }, 0.25)
 
         // 2. parts fly in and lock into orbit
         .to(".i-node", { x: 0, y: 0, rotate: 0, scale: 1, duration: 0.9, stagger: 0.07, ease: "back.out(1.4)" }, 0.55)
@@ -196,6 +220,17 @@ export function Intro() {
             <line key={i} className="i-line" x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y} stroke="#cfe6ff" strokeWidth={3} strokeLinecap="round" />
           ))}
           <circle className="i-ring" r={RING} fill="#f3f9ff" stroke="#4dacff" strokeWidth={5} strokeLinecap="round" />
+          {/* water fills the ring as the loading progress */}
+          <clipPath id="i-ring-clip"><circle r={RING - 2.5} /></clipPath>
+          <g clipPath="url(#i-ring-clip)">
+            <g className="i-water">
+              <path className="i-wave-back" d={wavePath(5, WL / 2)} fill="#cfe6ff" />
+              <path className="i-wave-front" d={wavePath(6)} fill="#a9d4ff" transform="translate(0 5)" />
+              {[-30, -8, 22, 40].map((x, i) => (
+                <circle key={i} className="i-bub" cx={x} cy={70} r={i % 2 ? 2.5 : 3.5} fill="#ffffff" opacity={0} />
+              ))}
+            </g>
+          </g>
           {NODES.map((_, i) => (
             <circle key={i} className="i-pulse" cx={0} cy={0} r={5} fill="#4dacff" />
           ))}
@@ -237,7 +272,9 @@ export function Intro() {
               </span>
             ))}
           </p>
-          <p className="i-sub mt-3 text-[15px] text-ink-soft">Connecting your day…</p>
+          <p className="i-sub mt-3 flex items-center gap-2 text-[15px] text-ink-soft">
+            Connecting your day <span className="i-pct w-[3.2ch] text-right font-semibold text-blue-ink tabular-nums">0%</span>
+          </p>
         </div>
       </div>
 

@@ -21,28 +21,50 @@ import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import type { Nav } from "../nav";
 import { cn } from "@/lib/cn";
 
-const rise = (i: number) => ({
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] as const, delay: 0.05 + i * 0.06 },
-});
+// Cards rise in once per session; later visits show the dashboard straight away (the tab fade covers it).
+let introPlayed = false;
+let briefCache: { text: string; source: Source } | null = null;
+const rise = (i: number) =>
+  introPlayed
+    ? { initial: false as const }
+    : {
+        initial: { opacity: 0, y: 16 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] as const, delay: 0.05 + i * 0.06 },
+      };
 
 export function Home({ nav }: { nav: Nav }) {
   const now = useNow();
   const profile = useProfile();
   const meds = useMeds();
-  const logs = useLiveQuery(() => db.logs.where("at").above(Date.now() - 7 * DAY).toArray(), [], []);
+  const logsQ = useLiveQuery(() => db.logs.where("at").above(Date.now() - 7 * DAY).toArray(), []);
+  const logs = logsQ ?? [];
   const nextAppt = useLiveQuery(() => db.appointments.where("at").above(Date.now()).first(), []);
-  const [brief, setBrief] = useState<{ text: string; source: Source } | null>(null);
+  const [brief, setBrief] = useState<{ text: string; source: Source } | null>(briefCache);
   const [briefLoading, setBriefLoading] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    getBriefing().then((b) => alive && setBrief(b));
+    getBriefing().then((b) => {
+      briefCache = b;
+      if (alive) setBrief(b);
+    });
     return () => {
       alive = false;
     };
   }, []);
+  const ready = logsQ !== undefined && profile !== null;
+  const firstVisit = !introPlayed;
+  // Clip Kin only while he peeks up from behind the card, so later reactions (jumps, confetti) aren't cut off.
+  const [peeking, setPeeking] = useState(firstVisit);
+  useEffect(() => {
+    if (!peeking) return;
+    const t = setTimeout(() => setPeeking(false), 1400);
+    return () => clearTimeout(t);
+  }, [peeking]);
+  useEffect(() => {
+    if (ready) setTimeout(() => (introPlayed = true), 50);
+  }, [ready]);
 
   const units = profile?.units ?? "mgdl";
   const stats = glucoseStatsFrom(logs, profile?.targetLow, profile?.targetHigh);
@@ -53,6 +75,9 @@ export function Home({ nav }: { nav: Nav }) {
   const goal = profile?.waterGoalMl ?? 2000;
   const recentLow = latest && latest.value! < 70 && now - latest.at < HOUR;
   const firstName = profile?.name?.split(" ")[0] ?? "";
+
+  // Wait for local data so the first frame is the real dashboard (no empty-state flash, no re-peek).
+  if (!ready) return <div className="min-h-[70vh]" aria-busy="true" />;
 
   return (
     <div className="flex flex-col gap-4 px-4 pt-3 pb-8 @3xl:grid @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @3xl:items-start @3xl:gap-x-6 @3xl:gap-y-5 @3xl:px-10 @3xl:pt-10">
@@ -83,9 +108,9 @@ export function Home({ nav }: { nav: Nav }) {
       <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-5">
       {/* Briefing: Kin peeks over the card and speaks first */}
       <motion.section {...rise(1)} className="relative order-1 pt-[66px] @3xl:order-none" aria-label="Today's briefing from Kin">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[84px] overflow-hidden">
+        <div className={cn("pointer-events-none absolute inset-x-0 top-0 h-[84px] [&_svg]:pointer-events-auto", peeking && "overflow-hidden")}>
           <div className="absolute bottom-[-12px] left-6">
-            <Kin size={96} action="peek" mood={latestBand === "low" ? "concerned" : "idle"} followPointer />
+            <Kin size={96} action={firstVisit ? "peek" : undefined} mood={latestBand === "low" ? "concerned" : "idle"} followPointer listen playful />
           </div>
         </div>
         <div className="relative rounded-[28px] bg-[#e5f2ff] p-5 @3xl:p-7">
@@ -98,7 +123,7 @@ export function Home({ nav }: { nav: Nav }) {
                 className="press flex h-8 w-8 items-center justify-center rounded-full text-blue-ink hover:bg-white/60"
                 onClick={async () => {
                   setBriefLoading(true);
-                  setBrief(await getBriefing(true));
+                  setBrief((briefCache = await getBriefing(true)));
                   setBriefLoading(false);
                 }}
               >

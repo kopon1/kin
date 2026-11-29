@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /** Bottom sheet in a narrow column; a centred dialog when the container is wide. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -16,10 +17,14 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       prev?.focus?.();
     };
   }, [open, onClose]);
-  return (
+  // Render into the app shell's overlay layer so the backdrop always covers the whole app,
+  // even when the page underneath is scrolled.
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  useEffect(() => setLayer(document.getElementById("kin-layer")), []);
+  const tree = (
     <AnimatePresence>
       {open && (
-        <div className="absolute inset-0 z-50 flex flex-col justify-end @2xl:items-center @2xl:justify-center @2xl:p-8">
+        <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col justify-end @2xl:items-center @2xl:justify-center @2xl:p-8">
           <motion.button
             aria-label="Close"
             className="absolute inset-0 bg-black/25"
@@ -53,4 +58,5 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       )}
     </AnimatePresence>
   );
+  return layer ? createPortal(tree, layer) : tree;
 }

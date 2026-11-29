@@ -30,7 +30,8 @@ export function Calendar({ nav }: { nav: Nav }) {
   const [sel, setSel] = useState(() => startOfDay());
   const [cursor, setCursor] = useState(() => startOfDay());
   const [adding, setAdding] = useState(false);
-  const appts = useLiveQuery(() => db.appointments.orderBy("at").toArray(), [], [] as Appointment[]);
+  const apptsQ = useLiveQuery(() => db.appointments.orderBy("at").toArray(), []);
+  const appts: Appointment[] = apptsQ ?? [];
   const byDay = new Map<string, Appointment[]>();
   for (const a of appts) byDay.set(dayKey(a.at), [...(byDay.get(dayKey(a.at)) ?? []), a]);
 
@@ -55,6 +56,8 @@ export function Calendar({ nav }: { nav: Nav }) {
       setCursor(new Date(d.getFullYear(), d.getMonth() + dir, 1).getTime());
     }
   };
+
+  if (!apptsQ) return <div className="min-h-[70vh]" aria-busy="true" />;
 
   return (
     <div className="pb-8">

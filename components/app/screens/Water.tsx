@@ -48,7 +48,16 @@ export function Water({ onBack }: { onBack: () => void }) {
                 animate={{ height: `${pct * 100}%` }}
                 transition={{ type: "spring", damping: 22, stiffness: 140 }}
               >
-                <div className="absolute inset-x-0 top-0 h-2 bg-white/30" />
+                {/* live water surface: two waves sliding in opposite directions */}
+                <svg className="absolute -top-[7px] left-0 h-[10px] w-[200%] animate-[wave_2.2s_linear_infinite]" viewBox="0 0 184 10" preserveAspectRatio="none" aria-hidden>
+                  <path d="M0 5 Q11.5 0 23 5 T46 5 T69 5 T92 5 T115 5 T138 5 T161 5 T184 5 V10 H0 Z" fill="#4DACFF" />
+                </svg>
+                <svg className="absolute -top-[9px] left-0 h-[10px] w-[200%] animate-[wave_3.4s_linear_infinite_reverse] opacity-50" viewBox="0 0 184 10" preserveAspectRatio="none" aria-hidden>
+                  <path d="M0 5 Q11.5 10 23 5 T46 5 T69 5 T92 5 T115 5 T138 5 T161 5 T184 5 V10 H0 Z" fill="#8CC8FF" />
+                </svg>
+                {[22, 48, 70].map((l, i) => (
+                  <span key={i} className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-white/70 animate-[bubble_2.6s_ease-in_infinite]" style={{ left: `${l}%`, animationDelay: `${i * 0.8}s` }} />
+                ))}
               </motion.div>
             </div>
             <div className="min-w-0 flex-1">

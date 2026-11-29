@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { ChatMenu } from "../ChatMenu";
 import { QuickAdd } from "./Log";
 import { speak } from "@/lib/speech";
+import { kinReact } from "@/lib/kinBus";
 import type { Nav } from "../nav";
 
 const SUGGESTIONS = [
@@ -75,10 +76,14 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       const sp = (await db.settings.get("app"))?.speak;
       if (sp?.on) speak(r.reply.text, sp);
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
+      if (r.safety) kinReact("sad");
+      else if (r.chips.some((c) => c.kind === "remembered")) kinReact("love");
+      else if (r.chips.length) kinReact("success");
       setTimeout(() => setMood("idle"), 3500);
     } catch (e) {
       console.error(e);
       setMood("concerned");
+      kinReact("oops");
     } finally {
       setBusy(null);
       setDraft("");
@@ -108,7 +113,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-line px-4 pt-2 pb-2.5">
         <div className="-my-2 -ml-1 h-[64px] w-[54px] shrink-0">
-          <Kin size={54} mood={busy ? "thinking" : mood} followPointer />
+          <Kin size={54} mood={busy ? "thinking" : mood} followPointer listen playful />
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em]">Kin</h1>

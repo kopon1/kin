@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "motion/react";
 import { db } from "@/lib/db";
 import { saveCheckin } from "@/lib/assistant";
+import { kinReact } from "@/lib/kinBus";
 import { dayKey, fmtDay } from "@/lib/time";
 import type { Source } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -52,6 +53,7 @@ export function Checkin({ onBack }: { onBack: () => void }) {
     setBusy(true);
     const r = await saveCheckin({ date: today, mood, energy, stress, sleepHours: sleep, journal, at: Date.now() });
     setResult(r);
+    kinReact("celebrate", "Check-in saved");
     setRedo(false);
     setBusy(false);
   };
@@ -62,7 +64,7 @@ export function Checkin({ onBack }: { onBack: () => void }) {
       <div className="space-y-5 px-4">
         {(result || existing?.reflection) && !busy && !redo ? (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center rounded-[28px] bg-[#e6f6ec] p-6 text-center">
-            <Kin size={120} mood="celebrate" />
+            <Kin size={120} mood="celebrate" listen playful />
             <p className="mt-2 font-display text-[22px] font-semibold">Thanks for checking in</p>
             <p className="mt-2 text-[16px] leading-[1.5]">{result?.text ?? existing?.reflection}</p>
             <div className="mt-3"><SourceBadge source={result?.source ?? existing?.reflectionSource ?? "local_rules"} /></div>

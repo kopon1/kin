@@ -21,6 +21,7 @@ import { Checkin } from "./screens/Checkin";
 import { Summary } from "./screens/Summary";
 import { Memory } from "./screens/Memory";
 import { Glucose } from "./screens/Glucose";
+import { KinReactor } from "./KinReactor";
 import { Water } from "./screens/Water";
 import { markDose } from "./actions";
 import type { Nav, Overlay } from "./nav";
@@ -31,6 +32,8 @@ import { useView } from "./view";
 import { cn } from "@/lib/cn";
 
 const LOADING = "loading" as const;
+
+const TAB_FADE = { duration: 0.32, ease: [0.19, 1, 0.22, 1] as const };
 
 export function KinApp() {
   const profile = useLiveQuery(() => db.profile.get("me"), [], LOADING);
@@ -116,16 +119,16 @@ export function KinApp() {
         />
         <main className={tab === "chat" && !top ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto"} id="kin-main">
           {tab === "chat" ? (
-            <div className="mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col">
+            <motion.div key="chat" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={TAB_FADE} className="mx-auto flex min-h-0 w-full max-w-[820px] flex-1 flex-col">
               <Chat pending={pendingAsk} onPendingUsed={() => setPendingAsk(null)} nav={nav} />
-            </div>
+            </motion.div>
           ) : (
-            <div className={cn("mx-auto w-full", tab === "home" ? "max-w-[1120px]" : "max-w-[780px]")}>
+            <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={TAB_FADE} className={cn("mx-auto w-full", tab === "home" ? "max-w-[1120px]" : "max-w-[780px]")}>
               {tab === "home" && <Home nav={nav} />}
               {tab === "meds" && <Meds />}
               {tab === "calendar" && <Calendar nav={nav} />}
               {tab === "you" && <You nav={nav} onReset={() => setTab("home")} />}
-            </div>
+            </motion.div>
           )}
         </main>
         <AnimatePresence>
@@ -151,6 +154,8 @@ export function KinApp() {
           )}
         </AnimatePresence>
         <TabBar active={tab} onChange={nav.setTab} className={phone ? undefined : "md:hidden"} />
+        <KinReactor className={cn("pointer-events-none absolute right-4 z-40", phone ? "bottom-[104px]" : "bottom-[104px] md:bottom-6 md:right-8")} />
+        <div id="kin-layer" className="pointer-events-none absolute inset-0 z-50" />
       </>
     );
 

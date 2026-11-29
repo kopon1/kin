@@ -149,6 +149,11 @@ svg.lucide[stroke-width="2"] {
   border-radius: 12px;
 }
 
+/* Mascot, illustrations and images: no focus box (Kin's reaction is the feedback). */
+svg:focus, svg:focus-visible, img:focus, img:focus-visible, [data-kin-listen]:focus-visible {
+  outline: none;
+}
+
 /* Text fields: no browser outline. The caret plus a soft white fill and hairline edge show focus. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
 textarea:focus-visible,
@@ -263,4 +268,14 @@ select:focus-visible,
   body {
     background: white;
   }
+}
+
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes bubble {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(-90px) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[wave"], [class*="animate-[bubble"] { animation: none !important; }
 }
