@@ -65,7 +65,7 @@ export interface Memory {
 }
 
 export interface Chip {
-  kind: "logged" | "remembered";
+  kind: "logged" | "remembered" | "scheduled";
   text: string;
 }
 

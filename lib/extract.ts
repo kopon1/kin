@@ -12,7 +12,10 @@ export interface Extraction {
   sleepHours?: number;
   mood?: number; // 1-5
   memories: { fact: string; category: MemoryCategory }[];
+  /** appointments to put on the calendar ("dentist tomorrow 10:30am") */
+  appointments: { title: string; at: number; kind: AppointmentKind }[];
 }
+type AppointmentKind = "doctor" | "lab" | "checkup" | "eye" | "foot" | "dental" | "other";
 
 export const emptyExtraction = (): Extraction => ({
   glucose: [],
@@ -22,6 +25,7 @@ export const emptyExtraction = (): Extraction => ({
   activity: [],
   symptoms: [],
   memories: [],
+  appointments: [],
 });
 
 /** JSON schema for on-device responseConstraint (also mirrored with firebase Schema for cloud) */
@@ -71,6 +75,19 @@ export const EXTRACTION_JSON_SCHEMA = {
     symptoms: { type: "array", items: { type: "string" } },
     sleep_hours: { type: "number" },
     mood: { type: "number" },
+    appointments: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          date: { type: "string" },
+          time: { type: "string" },
+          kind: { type: "string", enum: ["doctor", "lab", "checkup", "eye", "foot", "dental", "other"] },
+        },
+        required: ["title", "date", "time", "kind"],
+      },
+    },
     memories: {
       type: "array",
       items: {
@@ -97,6 +114,7 @@ Rules:
 - water_ml: a glass = 250, a bottle = 500. 0 if none.
 - memories: durable facts worth remembering for weeks (routines, preferences, how foods affect them, people, goals). Write them in third person, short, e.g. "Walks after dinner most days". Not one-off events.
 - mood: 1 (very low) to 5 (great) only if they describe how they feel.
+- appointments: future visits they tell you about or ask you to add (doctor, dentist, lab, eye exam). title like "Dentist · Dr. Jake", date as YYYY-MM-DD, time as 24h HH:MM (use 09:00 if no time). Work out the date from "today", "tomorrow", weekdays and the current date given below. Don't also add a memory for an appointment.
 - Use empty arrays when nothing applies.`;
 
 /** Normalise the raw JSON returned by a model into an Extraction */
@@ -129,6 +147,14 @@ export function fromModelJSON(raw: unknown, units: Units, meds: Med[]): Extracti
   for (const m of arr(r.memories))
     if (m?.fact && String(m.fact).length > 3)
       out.memories.push({ fact: String(m.fact).slice(0, 160), category: (m.category as MemoryCategory) ?? "other" });
+  for (const a of arr(r.appointments)) {
+    const d = String(a?.date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const t = String(a?.time ?? "09:00").match(/^(\d{1,2}):(\d{2})/);
+    if (!d || !a?.title) continue;
+    const at = new Date(+d[1], +d[2] - 1, +d[3], t ? +t[1] : 9, t ? +t[2] : 0).getTime();
+    if (at < Date.now() - 3600_000) continue; // only upcoming
+    out.appointments.push({ title: String(a.title).slice(0, 80), at, kind: (["doctor", "lab", "checkup", "eye", "foot", "dental", "other"].includes(a.kind) ? a.kind : "doctor") as AppointmentKind });
+  }
   return out;
 }
 
@@ -312,6 +338,12 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
         category: /food|meal|snack|drink|fruit|breakfast|dish/i.test(fav[1]) ? "food" : "preference",
       });
   }
+  const appt = parseAppointment(t, now);
+  if (appt) {
+    out.appointments.push(appt);
+    // the appointment goes on the calendar, not into long-term memory
+    out.memories = out.memories.filter((m) => !/appointment|dentist|check-?up/i.test(m.fact));
+  }
   return out;
 }
 
@@ -328,6 +360,7 @@ export function mergeExtractions(a: Extraction, b: Extraction): Extraction {
   if (!out.meals.length) out.meals = b.meals;
   if (!out.activity.length) out.activity = b.activity;
   out.symptoms = Array.from(new Set([...out.symptoms.map((s) => s.toLowerCase()), ...b.symptoms]));
+  if (!out.appointments.length) out.appointments = b.appointments;
   out.sleepHours ??= b.sleepHours;
   out.mood ??= b.mood;
   for (const m of b.memories)
@@ -356,4 +389,52 @@ export function similarity(a: string, b: string) {
   let inter = 0;
   for (const w of A) if (B.has(w)) inter++;
   return inter / Math.min(A.size, B.size);
+}
+
+// ── appointments from plain words: "dentist tomorrow 10:30am with Dr. Jake" ──
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+export function parseAppointment(text: string, now = Date.now()): Extraction["appointments"][number] | null {
+  const t = text.toLowerCase();
+  if (!/(appointment|appt|check-?up|dentist|doctor|dr\.?\s|clinic|lab test|blood (test|work)|eye exam|visit)/.test(t)) return null;
+  // questions about appointments ("when is my next appointment?") aren't new ones
+  if (/^(when|what|where|do|did|is|are|which)\b/.test(t.trim()) && !/(add|put|schedule|book|remind)/.test(t)) return null;
+  const base = new Date(now);
+  let day: Date | null = null;
+  if (/\btomorrow\b/.test(t)) day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+  else if (/\b(today|tonight|this (afternoon|evening|morning))\b/.test(t)) day = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  else {
+    const wd = t.match(/\b(?:on |next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+    if (wd) {
+      const target = WEEKDAYS.indexOf(wd[1]);
+      let add = (target - base.getDay() + 7) % 7 || 7;
+      if (/next\s/.test(wd[0]) && add < 7) add += 0;
+      day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + add);
+    }
+    const inN = t.match(/\bin (\d{1,2}) days?\b/);
+    if (!day && inN) day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + +inN[1]);
+    const md = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/);
+    if (!day && md) {
+      const mi = MONTHS.indexOf((md[1] ?? md[4]).slice(0, 3));
+      const dd = +(md[2] ?? md[3]);
+      day = new Date(base.getFullYear(), mi, dd);
+      if (day.getTime() < base.getTime() - 86400000) day = new Date(base.getFullYear() + 1, mi, dd);
+    }
+  }
+  if (!day) return null;
+  const tm = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)/) ?? t.match(/\bat (\d{1,2}):(\d{2})\b/);
+  let h = 9, mi = 0;
+  if (tm) {
+    h = +tm[1] % 12;
+    mi = tm[2] ? +tm[2] : 0;
+    if (tm[3]?.startsWith("p")) h += 12;
+    if (!tm[3]) h = +tm[1];
+  }
+  const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, mi).getTime();
+  if (at < now - 3600_000) return null;
+  const who = text.match(/\b(?:with|see|seeing)\s+(dr\.?\s*[a-z][a-z'-]+|doctor\s+[a-z][a-z'-]+)/i)?.[1]?.replace(/^dr\.?\s*/i, "Dr. ").replace(/^doctor\s+/i, "Dr. ");
+  const kind: Extraction["appointments"][number]["kind"] = /dentist|teeth|tooth|dental/.test(t) ? "dental" : /eye|optom/.test(t) ? "eye" : /lab|blood/.test(t) ? "lab" : /foot|podiat/.test(t) ? "foot" : /check-?up/.test(t) ? "checkup" : "doctor";
+  const label = { dental: "Dentist", eye: "Eye exam", lab: "Lab test", foot: "Foot check", checkup: "Check-up", doctor: "Doctor", other: "Appointment" }[kind];
+  const name = who ? who.replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/^Dr\. /, "Dr. ") : null;
+  return { title: name ? `${label} · ${name}` : label, at, kind };
 }

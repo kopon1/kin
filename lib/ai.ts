@@ -225,6 +225,16 @@ function extractionCloudSchema(S: typeof import("firebase/ai").Schema) {
       symptoms: S.array({ items: S.string() }),
       sleep_hours: S.number(),
       mood: S.number(),
+      appointments: S.array({
+        items: S.object({
+          properties: {
+            title: S.string(),
+            date: S.string(),
+            time: S.string(),
+            kind: S.enumString({ enum: ["doctor", "lab", "checkup", "eye", "foot", "dental", "other"] }),
+          },
+        }),
+      }),
       memories: S.array({
         items: S.object({
           properties: {
@@ -236,7 +246,7 @@ function extractionCloudSchema(S: typeof import("firebase/ai").Schema) {
         }),
       }),
     },
-    optionalProperties: ["sleep_hours", "mood"],
+    optionalProperties: ["sleep_hours", "mood", "appointments"],
   });
 }
 

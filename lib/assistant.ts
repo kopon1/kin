@@ -37,7 +37,7 @@ export async function sendMessage(
   const looksLikeEvent = /\d|took|had|ate|drank|walk|slept|feel|forgot|missed|skipped|i (usually|always|prefer|like|love|hate|never)|my /i.test(text);
   if (looksLikeEvent && text.length > 6) {
     const ai = await generateJSON(
-      `${EXTRACTION_INSTRUCTIONS}\nUser's units: ${profile?.units === "mmol" ? "mmol/L" : "mg/dL"}. Their meds: ${meds.map((m) => m.name).join(", ") || "none"}.`,
+      `${EXTRACTION_INSTRUCTIONS}\nNow: ${new Date(now).toLocaleString("en-US", { weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} (today is ${dayKey(now)}).\nUser's units: ${profile?.units === "mmol" ? "mmol/L" : "mg/dL"}. Their meds: ${meds.map((m) => m.name).join(", ") || "none"}.`,
       `Message: """${text}"""`,
     );
     if (ai) ex = mergeExtractions(fromModelJSON(ai.data, profile?.units ?? "mgdl", meds), rx);

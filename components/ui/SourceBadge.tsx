@@ -21,16 +21,16 @@ export function SourceBadge({ source, ms, className }: { source: Source; ms?: nu
   );
 }
 
-export function MemoryChip({ kind, text }: { kind: "logged" | "remembered"; text: string }) {
+export function MemoryChip({ kind, text }: { kind: "logged" | "remembered" | "scheduled"; text: string }) {
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 h-7 text-[12.5px] font-medium",
-        kind === "logged" ? "bg-[#e6f6ec] text-green-ink" : "bg-[#f0eafd] text-purple-ink",
+        kind === "logged" ? "bg-[#e6f6ec] text-green-ink" : kind === "scheduled" ? "bg-[#fff1e6] text-orange-ink" : "bg-[#f0eafd] text-purple-ink",
       )}
     >
       <Sparkles size={12} />
-      {kind === "logged" ? "Logged" : "Remembered"}: {text}
+      {kind === "logged" ? "Logged" : kind === "scheduled" ? "Added to calendar" : "Remembered"}: {text}
     </span>
   );
 }

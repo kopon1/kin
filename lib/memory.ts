@@ -3,7 +3,7 @@ import type { Chip, LogEntry, Memory, MemoryCategory, Profile } from "./types";
 import type { Extraction } from "./extract";
 import { similarity, tokens } from "./extract";
 import { fmtGlucose } from "./units";
-import { DAY } from "./time";
+import { DAY, fmtDay, fmtTime } from "./time";
 
 /** Add a memory, or update an overlapping one instead of duplicating it. */
 export async function upsertMemory(text: string, category: MemoryCategory, source: Memory["source"] = "chat") {
@@ -77,7 +77,15 @@ export async function applyExtraction(ex: Extraction, profile: Profile | undefin
   }
   if (ex.mood) logs.push({ type: "mood", at: now, value: ex.mood, source: "chat" });
   if (logs.length) await db.logs.bulkAdd(logs);
+  // appointments go on the calendar (skip one that's already there within an hour)
+  for (const a of ex.appointments ?? []) {
+    const near = await db.appointments.where("at").between(a.at - 3600_000, a.at + 3600_000).count();
+    if (!near) await db.appointments.add({ title: a.title, kind: a.kind, at: a.at });
+    chips.push({ kind: "scheduled", text: `${a.title}, ${fmtDay(a.at)} ${fmtTime(a.at)}` });
+  }
+  const apptFacts = (ex.appointments ?? []).length ? /appointment|dentist|check-?up|calendar/i : null;
   for (const m of ex.memories) {
+    if (apptFacts?.test(m.fact)) continue;
     await upsertMemory(m.fact, m.category, "chat");
     chips.push({ kind: "remembered", text: lowerFirst(m.fact) });
   }
