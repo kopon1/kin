@@ -1,6 +1,6 @@
 # Kin: demo video voice-over (≈2:45, hard limit 3:00)
 
-Read it like you're telling a friend about something you built and believe in. Full sentences, calm pace, smile on the last line of each section. About 400 words at a natural speed is ~2:40.
+Read it like you're telling a friend about something you built and believe in. Full sentences, calm pace, smile on the last line of each section. About 400 words: at a natural pace that's ~2:40, leaving room under the 3:00 limit.
 
 **How to record:** screen-record the app while you talk, one section at a time (10 takes is fine). Do each "Show" action as you say the line. Leave a 2-second pause between sections so it's easy to cut.
 
@@ -10,7 +10,7 @@ Read it like you're telling a friend about something you built and believe in. F
 
 ### 1. The problem · 0:00–0:16
 **Show:** `/why` page, scroll slowly to the year bar.
-> If you live with diabetes, you see your doctor for a few hours a year. The other eight thousand seven hundred hours, you're on your own. Every meal, every reading and every missed dose is a decision you make alone, and most health apps just hand you another form to fill in.
+> If you live with diabetes, you see your doctor for a few hours a year. The other eight thousand seven hundred hours, you're on your own, making every decision alone, and most health apps just hand you another form to fill in.
 
 ### 2. Meet Kin · 0:16–0:26
 **Show:** open `/app/?intro=1`, let the water ring fill and reveal the dashboard.
@@ -22,7 +22,7 @@ Read it like you're telling a friend about something you built and believe in. F
 
 ### 4. Just talk · 0:36–0:52
 **Show:** Ask Kin, type *"Glucose 142 after breakfast, took my metformin"*, wait for the chips.
-> I don't fill in forms, I just talk. I'll tell Kin my glucose was one forty-two after breakfast and that I took my metformin. Kin pulls out the reading and the dose, logs both, and shows me exactly what it saved.
+> I don't fill in forms, I just talk. I'll tell Kin my glucose was one forty-two after breakfast and that I took my metformin. Kin logs both and shows me exactly what it saved.
 
 ### 5. It takes action · 0:52–1:04
 **Show:** type *"I have a dentist appointment tomorrow at 10:30 with Dr. Jake"*, then open Calendar.
@@ -34,7 +34,7 @@ Read it like you're telling a friend about something you built and believe in. F
 
 ### 7. It remembers · 1:16–1:28
 **Show:** New chat → *"what's my dog's name?"* → then What Kin remembers (the graph).
-> Kin remembers what matters: my routines, the foods that spike me, the people in my life. A brand new chat still knows me, and I can see, edit or delete every memory it keeps.
+> Kin remembers what matters: my routines, my foods, the people in my life. A brand new chat still knows me, and I can edit or delete any memory.
 
 ### 8. Safety is never improvised · 1:28–1:40
 **Show:** type *"I had 64 and I feel shaky"*, let the safety card appear.
@@ -42,7 +42,7 @@ Read it like you're telling a friend about something you built and believe in. F
 
 ### 9. Lighter every day · 1:40–1:50
 **Show:** Home → **Kin's world**, let the island enter, tap Sip → **+ Glass**.
-> Looking after yourself every single day is hard, so we made it feel lighter. Kin's world turns your day into a little island, and every healthy step grows a flower.
+> Daily care is hard, so we made it feel lighter. Kin's world turns your day into a little island, and every healthy step grows a flower.
 
 ### 10. Ready for the doctor · 1:50–2:00
 **Show:** an appointment → **Prep with Kin**, then Doctor summary.
@@ -50,7 +50,7 @@ Read it like you're telling a friend about something you built and believe in. F
 
 ### 11. How it's built · 2:00–2:22
 **Show:** Settings → AI mode (Auto / On-device / Cloud first), then turn Wi-Fi off and log a glass of water.
-> That's the heart of how Kin works. Firebase AI Logic's hybrid inference runs everyday conversations on the device with Gemini Nano, and only reaches for cloud Gemini when it helps. App Check protects every request, and Remote Config lets us switch models without shipping an update. And when the Wi-Fi goes off, Kin keeps working.
+> Under the hood, Firebase AI Logic's hybrid inference runs everyday conversations on the device with Gemini Nano and reaches for cloud Gemini only when it helps. App Check protects every request, Remote Config lets us switch models without an update, and when the Wi-Fi goes off, Kin keeps working.
 
 ### 12. Close · 2:22–2:40
 **Show:** Home, then end on the logo or `kin.kopontech.com`.
