@@ -28,6 +28,7 @@ export function seedDemo(): Promise<void> {
 
 async function runSeed() {
   await resetAll();
+  await patchSettings({ demoDay: dayKey() });
   const r = rng(11);
   const now = Date.now();
   const today = startOfDay(now);
@@ -38,7 +39,7 @@ async function runSeed() {
     times: ["08:00", "19:00"],
     withFood: true,
     active: true,
-    createdAt: now - 15 * DAY,
+    createdAt: now - 31 * DAY,
   });
   await patchSettings({ aiMode: "auto", notifications: false });
 
@@ -49,9 +50,9 @@ async function runSeed() {
     if (l.at <= now) logs.push({ ...l, source: "demo" });
   };
 
-  for (let d = 14; d >= 0; d--) {
+  for (let d = 30; d >= 0; d--) {
     const day = today - d * DAY;
-    const skippedBreakfast = d === 6 || d === 11;
+    const skippedBreakfast = d === 6 || d === 11 || d === 19 || d === 26;
     const lateDinner = d % 5 === 2;
     const walked = d % 7 !== 3 && d % 7 !== 5 && !(d === 6);
 
@@ -204,6 +205,53 @@ async function runSeed() {
     waterGoalMl: 2000,
     onboarded: true,
     isDemo: true,
-    createdAt: now - 15 * DAY,
+    createdAt: now - 31 * DAY,
+  });
+  // yesterday's conversation is a past chat, today's is the current one (shows off chat history)
+  await patchSettings({ chatStarts: [0], chatSince: today });
+}
+
+/** Keep Maya's history current: when the app opens on a later day, shift every demo timestamp
+ *  forward by whole days (so the data always ends today) and drop anything that lands in the future.
+ *  Shifting, not reseeding, keeps whatever the person added to the demo. */
+export async function rollDemoForward() {
+  const profile = await db.profile.get("me");
+  if (!profile?.isDemo) return;
+  const settings = await db.settings.get("app");
+  const seedDay = settings?.demoDay ?? dayKey(profile.createdAt + 15 * DAY);
+  const today = dayKey();
+  if (seedDay >= today) return;
+  const [y, m, d] = seedDay.split("-").map(Number);
+  const days = Math.round((startOfDay() - new Date(y, m - 1, d).getTime()) / DAY);
+  if (days <= 0) return;
+  const shift = days * DAY;
+  const now = Date.now();
+  await db.transaction("rw", [db.logs, db.checkins, db.messages, db.appointments, db.nudges, db.memories, db.profile], async () => {
+    await db.logs.toCollection().modify((l) => {
+      l.at += shift;
+    });
+    await db.logs.where("at").above(now).delete();
+    const cks = await db.checkins.toArray();
+    await db.checkins.clear();
+    await db.checkins.bulkAdd(cks.map((c) => ({ ...c, at: c.at + shift, date: dayKey(c.at + shift) })).filter((c) => c.at <= now && c.date <= today));
+    await db.messages.toCollection().modify((x) => {
+      x.at += shift;
+    });
+    await db.messages.where("at").above(now).delete();
+    await db.appointments.toCollection().modify((a) => {
+      a.at += shift;
+    });
+    await db.nudges.clear();
+    await db.memories.toCollection().modify((x) => {
+      const mm = x as unknown as Record<string, number>;
+      for (const k of ["createdAt", "lastUsedAt", "updatedAt"]) if (typeof mm[k] === "number") mm[k] += shift;
+    });
+    await db.profile.update("me", { createdAt: profile.createdAt + shift });
+  });
+  await patchSettings({
+    demoDay: today,
+    briefing: undefined,
+    chatSince: settings?.chatSince ? settings.chatSince + shift : settings?.chatSince,
+    chatStarts: settings?.chatStarts?.map((t) => t + shift),
   });
 }

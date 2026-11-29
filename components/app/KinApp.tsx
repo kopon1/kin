@@ -50,6 +50,10 @@ export function KinApp() {
   const phone = view === "phone";
 
   useEffect(() => {
+    import("@/lib/demo").then((m) => m.rollDemoForward()).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("demo") === "1") {
       db.profile.get("me").then(async (pr) => {

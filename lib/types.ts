@@ -151,6 +151,12 @@ export interface Settings {
   lastInference?: { source: Source; ms: number; at: number; kind: string };
   /** Start of the current chat thread ("New chat"). Older messages stay stored and searchable. */
   chatSince?: number;
+  /** Start times of earlier chats (each "New chat" pushes the previous start). */
+  chatStarts?: number[];
+  /** Day the demo data was last aligned to (the demo rolls forward so it always ends today). */
+  demoDay?: string;
+  /** Cached AI chat suggestions. */
+  suggest?: { key: string; items: string[] };
   /** Read Kin's replies aloud with the browser's built-in voices (works offline). */
   speak?: { on: boolean; voice?: string; rate?: number };
 }

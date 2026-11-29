@@ -41,7 +41,7 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   }, [logs]);
 
   // chart geometry
-  const W = 640, H = 220, PL = 34, PR = 8, PT = 10, PB = 22;
+  const W = 640, H = 220, PL = 40, PR = 20, PT = 10, PB = 22;
   const yMax = Math.max(250, ...logs.map((l) => l.value!)) + 10;
   const yMin = Math.min(50, ...logs.map((l) => l.value!)) - 5;
   const x = (t: number) => PL + ((t - since) / (days * DAY)) * (W - PL - PR);
@@ -101,7 +101,7 @@ export function Glucose({ onBack }: { onBack: () => void }) {
               ))}
               {Array.from({ length: days + 1 }, (_, i) => i).filter((i) => i % (days === 7 ? 1 : days === 14 ? 2 : 5) === 0).map((i) => {
                 const t = since + i * DAY;
-                return <text key={i} x={x(t)} y={H - 4} textAnchor={i === days ? "end" : i === 0 ? "start" : "middle"} fontSize={10.5} fill="#8b8986">{new Date(t).toLocaleDateString([], { month: "numeric", day: "numeric" })}</text>;
+                return <text key={i} x={x(t)} y={H - 4} textAnchor="middle" fontSize={10.5} fill="#8b8986">{new Date(t).toLocaleDateString([], { month: "numeric", day: "numeric" })}</text>;
               })}
               <motion.path key={`a${days}`} d={area} fill="url(#g-area)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />
               <motion.path key={`l${days}`} d={path} fill="none" stroke="#4DACFF" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.19, 1, 0.22, 1] }} />
@@ -236,16 +236,24 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** Smooth curve through points (Catmull-Rom → cubic Bézier, gentle tension). */
+/** Monotone cubic curve (Fritsch–Carlson): smooth, passes through every reading and never
+ *  overshoots between them, so the line can't invent highs or lows that didn't happen. */
 function smooth(p: readonly (readonly [number, number])[]) {
-  if (!p.length) return "";
+  const n = p.length;
+  if (!n) return "";
+  if (n < 3) return p.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(" ");
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(Math.max(1e-6, p[i + 1][0] - p[i][0]));
+    m.push((p[i + 1][1] - p[i][1]) / dx[i]);
+  }
+  const t: number[] = [m[0]];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]));
+  t.push(m[n - 2]);
   let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
-  for (let i = 0; i < p.length - 1; i++) {
-    const p0 = p[i - 1] ?? p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] ?? p2;
-    const t = 0.18;
-    const c1 = [p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t];
-    const c2 = [p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t];
-    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C${(p[i][0] + h).toFixed(1)} ${(p[i][1] + t[i] * h).toFixed(1)} ${(p[i + 1][0] - h).toFixed(1)} ${(p[i + 1][1] - t[i + 1] * h).toFixed(1)} ${p[i + 1][0].toFixed(1)} ${p[i + 1][1].toFixed(1)}`;
   }
   return d;
 }
