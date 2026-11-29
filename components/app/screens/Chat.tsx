@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
 import { db, patchSettings } from "@/lib/db";
 import { sendMessage, maybeProactive } from "@/lib/assistant";
 import { aiAvailability, noDashes } from "@/lib/ai";
@@ -18,7 +18,7 @@ import { ChatMenu } from "../ChatMenu";
 import { QuickAdd } from "./Log";
 import { kinReact } from "@/lib/kinBus";
 import { aiSuggestions, contextualSuggestions, isLogSuggestion, pickDistinct } from "@/lib/suggest";
-import { activeThread, deleteChat, deleteMessage, legacyBounds, openChat, renameChat, rewindTo, startNewChat, threadOf } from "@/lib/chat";
+import { activeThread, deleteChat, legacyBounds, openChat, renameChat, rewindTo, startNewChat, threadOf } from "@/lib/chat";
 import { buildContext } from "@/lib/context";
 import type { Nav } from "../nav";
 
@@ -72,7 +72,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, draft, busy]);
 
-  const send = async (raw: string) => {
+  const send = async (raw: string, history?: Message["history"]) => {
     const t = raw.trim();
     if (!t || busy) return;
     setText("");
@@ -80,7 +80,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     setBusy("extracting");
     setMood("thinking");
     try {
-      const r = await sendMessage(t, { onPhase: setBusy, onDraft: setDraft });
+      const r = await sendMessage(t, { onPhase: setBusy, onDraft: setDraft, history });
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
       if (r.safety) kinReact("sad");
       else if (r.chips.some((c) => c.kind === "remembered")) kinReact("love");
@@ -305,13 +305,9 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
             <Bubble
               m={m}
               busy={!!busy}
-              onDelete={async (x) => {
-                if (x.role === "user" && !confirm("Delete this message and Kin's reply?")) return;
-                await deleteMessage(x);
-              }}
               onEdit={async (x, text) => {
-                await rewindTo(x);
-                send(text);
+                const history = await rewindTo(x);
+                send(text, history);
               }}
             />
             {chips && chips.length > 0 && (
@@ -436,8 +432,11 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   );
 }
 
-function Bubble({ m, onEdit, onDelete, busy }: { m: Message; onEdit: (m: Message, text: string) => void; onDelete: (m: Message) => void; busy: boolean }) {
+function Bubble({ m, onEdit, busy }: { m: Message; onEdit: (m: Message, text: string) => void; busy: boolean }) {
   const user = m.role === "user";
+  const versions = [...(m.history ?? []), { text: m.text, at: m.at, replies: [] as { text: string; at: number }[] }];
+  const [vi, setVi] = useState(versions.length - 1); // which version is shown (last = current)
+  const old = vi < versions.length - 1 ? versions[vi] : null;
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState(m.text);
   const [copied, setCopied] = useState(false);
@@ -503,35 +502,59 @@ function Bubble({ m, onEdit, onDelete, busy }: { m: Message; onEdit: (m: Message
             )}
           >
             {m.proactive && <span className="mb-0.5 block text-[12px] font-semibold text-blue-ink">Kin spoke first</span>}
-            {user ? m.text : noDashes(m.text)}
+            {user ? (old ? old.text : m.text) : noDashes(m.text)}
+          </div>
+        )}
+        {/* an earlier version: show the reply it got, read-only */}
+        {old && (
+          <div className="mt-2 w-full max-w-[520px] space-y-1.5 self-end">
+            {old.replies.length ? (
+              old.replies.map((r, i) => (
+                <div key={i} className="rounded-[16px] rounded-tl-[6px] border border-dashed border-line bg-white px-3.5 py-2 text-left text-[14px] leading-[1.45] text-ink-soft">
+                  <span className="mb-0.5 block text-[11.5px] font-semibold text-ink-soft">Kin replied</span>
+                  {noDashes(r.text)}
+                </div>
+              ))
+            ) : (
+              <p className="text-right text-[12px] text-ink-soft">No reply to this version.</p>
+            )}
           </div>
         )}
         {!user && m.safety && <SafetyCard alert={m.safety === "low" ? LOW_ALERT : urgentAlert("")} className="mt-2" />}
         {!editing && (
           <div className={cn("mt-1 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft", user && "flex-row-reverse")}>
             {!user && m.source && <SourceBadge source={m.source} ms={m.ms} />}
-            <span>{fmtTime(m.at)}</span>
+            <span>{fmtTime(old ? old.at : m.at)}</span>
+            {versions.length > 1 && (
+              <span className="flex items-center gap-0.5 rounded-full bg-bg-soft px-1 font-medium">
+                <button aria-label="Previous version" disabled={vi === 0} onClick={() => setVi(vi - 1)} className="press flex h-6 w-6 items-center justify-center rounded-full disabled:opacity-30">
+                  <ChevronLeft size={13} />
+                </button>
+                <span className="tabular-nums">{vi + 1}/{versions.length}</span>
+                <button aria-label="Next version" disabled={vi === versions.length - 1} onClick={() => setVi(vi + 1)} className="press flex h-6 w-6 items-center justify-center rounded-full disabled:opacity-30">
+                  <ChevronRight size={13} />
+                </button>
+              </span>
+            )}
+            {versions.length > 1 && <span>Edited</span>}
             {/* actions: on hover with a mouse, always visible on touch screens */}
             <span className={cn("flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100", user && "flex-row-reverse")}>
               <button
                 aria-label="Copy message"
                 className={act}
                 onClick={async () => {
-                  await navigator.clipboard?.writeText(user ? m.text : noDashes(m.text));
+                  await navigator.clipboard?.writeText(user ? (old ? old.text : m.text) : noDashes(m.text));
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1200);
                 }}
               >
                 {copied ? <Check size={13} /> : <Copy size={13} />}
               </button>
-              {user && (
+              {user && !old && (
                 <button aria-label="Edit message" className={act} disabled={busy} onClick={() => { setVal(m.text); setEditing(true); }}>
                   <Pencil size={13} />
                 </button>
               )}
-              <button aria-label="Delete message" className={cn(act, "hover:text-orange-ink")} disabled={busy} onClick={() => onDelete(m)}>
-                <Trash2 size={13} />
-              </button>
             </span>
           </div>
         )}

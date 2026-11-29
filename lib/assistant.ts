@@ -22,13 +22,13 @@ export interface TurnResult {
 
 export async function sendMessage(
   text: string,
-  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void } = {},
+  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void; history?: Message["history"] } = {},
 ): Promise<TurnResult> {
   const now = Date.now();
   const profile = await getProfile();
   const meds = await db.meds.filter((m) => m.active).toArray();
   const thread = await getActiveThread();
-  await db.messages.add({ role: "user", text, at: now, thread });
+  await db.messages.add({ role: "user", text, at: now, thread, ...(hooks.history?.length ? { history: hooks.history } : {}) });
 
   // 1. Regex safety net first (instant), then AI extraction
   hooks.onPhase?.("extracting");

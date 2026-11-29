@@ -73,10 +73,13 @@ export async function deleteMessage(m: Message) {
 
 /** Editing a message rewinds the chat to that point: it and everything after it in the chat go,
  *  and the edited text is sent again (like any AI chat). Returns the text to resend. */
-export async function rewindTo(m: Message) {
+export async function rewindTo(m: Message): Promise<NonNullable<Message["history"]>> {
   const s = await getSettings();
   const bounds = legacyBounds(s);
   const id = threadOf(m, bounds);
-  const later = (await db.messages.where("at").aboveOrEqual(m.at).toArray()).filter((x) => threadOf(x, bounds) === id);
+  const later = (await db.messages.where("at").aboveOrEqual(m.at).toArray()).filter((x) => threadOf(x, bounds) === id).sort((a, b) => a.at - b.at);
   await db.messages.bulkDelete(later.map((x) => x.id!).filter((x) => x != null));
+  // keep what was there as an earlier version of this message
+  const replies = later.filter((x) => x.id !== m.id && x.role === "kin").map((x) => ({ text: x.text, at: x.at }));
+  return [...(m.history ?? []), { text: m.text, at: m.at, replies }];
 }

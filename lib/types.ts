@@ -83,6 +83,8 @@ export interface Message {
   proactive?: boolean;
   /** chat this message belongs to (lib/chat.ts) */
   thread?: number;
+  /** earlier versions of an edited message, oldest first, with the replies they got */
+  history?: { text: string; at: number; replies: { text: string; at: number }[] }[];
 }
 
 export interface Checkin {
