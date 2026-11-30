@@ -196,6 +196,14 @@ async function seedMaya() {
         { kind: "remembered", text: "feels worse when she skips breakfast" },
       ],
     },
+    { role: "user", text: "Why was my number higher after lunch today?", at: atTime(today - 1 * DAY, "15:05") },
+    {
+      role: "kin",
+      text: "Lunch was a rice bowl, and rice tends to push your afternoon readings up by about 20 points. A 10-minute walk after lunch, or swapping half the rice for veg, usually brings it back down.",
+      at: atTime(today - 1 * DAY, "15:05") + 2_000,
+      source: "in_cloud",
+      ms: 1840,
+    },
     { role: "user", text: "Walked 30 min after dinner with Sam", at: atTime(today - 1 * DAY, "20:10") },
     {
       role: "kin",
