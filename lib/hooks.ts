@@ -41,3 +41,23 @@ function subscribeRM(cb: () => void) {
 export function useReducedMotion() {
   return useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
 }
+
+/** useState that survives screen switches and reloads (calendar view, chart range…). */
+export function usePersisted<T>(key: string, initial: T) {
+  const [v, setV] = useState<T>(() => {
+    if (typeof window === "undefined") return initial;
+    try {
+      const raw = localStorage.getItem(`kin:${key}`);
+      return raw == null ? initial : (JSON.parse(raw) as T);
+    } catch {
+      return initial;
+    }
+  });
+  const set = (next: T) => {
+    setV(next);
+    try {
+      localStorage.setItem(`kin:${key}`, JSON.stringify(next));
+    } catch {}
+  };
+  return [v, set] as const;
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePersisted } from "@/lib/hooks";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -22,7 +23,7 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const units = profile?.units ?? "mgdl";
   const lo = profile?.targetLow ?? 70;
   const hi = profile?.targetHigh ?? 180;
-  const [days, setDays] = useState<(typeof RANGES)[number]>(14);
+  const [days, setDays] = usePersisted<(typeof RANGES)[number]>("glucose.days", 14);
   const [adding, setAdding] = useState(false);
   const now = useNow();
   const since = now - days * DAY;

@@ -41,7 +41,13 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [menuFor]);
-  const allMsgs = useLiveQuery(() => db.messages.orderBy("at").toArray(), [], [] as Message[]);
+  const allMsgsQ = useLiveQuery(() => db.messages.orderBy("at").toArray(), []);
+  // wait for both messages and settings (the active chat) before drawing the list, or the empty
+  // greeting flashes and then gets replaced by the conversation
+  const loaded = allMsgsQ !== undefined && settingsQ !== undefined;
+  // only messages that arrive while you're looking animate in; opening a chat shows it settled
+  const [openedAt] = useState(() => Date.now());
+  const allMsgs = allMsgsQ ?? [];
   const messages = allMsgs.filter((m) => threadOf(m, bounds) === active);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const memoryCount = useLiveQuery(() => db.memories.count(), [], 0);
@@ -88,7 +94,17 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       ),
     );
   }, [online]);
+  // first paint lands at the bottom instantly (a smooth scroll from the top looked like the screen breaking);
+  // only new messages after that glide in
+  const settled = useRef(false);
   useEffect(() => {
+    if (!settled.current) {
+      if (!messages.length) return;
+      listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+      requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight }));
+      settled.current = true;
+      return;
+    }
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, draft, busy]);
 
@@ -343,7 +359,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       </header>
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-[max(16px,calc((100%-840px)/2))] py-5" aria-live="polite" aria-label="Conversation">
-        {messages.length === 0 && !busy && (
+        {loaded && messages.length === 0 && !busy && (
           <div className="flex flex-col items-center py-6 text-center">
             <Kin size={110} mood="happy" action="wave" />
             <p className="mt-2 font-display text-[20px] font-semibold">{earlier ? "Fresh chat, same Kin." : "Tell me anything."}</p>
@@ -357,7 +373,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         {rows.map(({ m, chips, showDay }) => (
           <div key={m.id}>
             {showDay && <p className="my-2 text-center text-[12px] font-medium text-ink-soft">{relDay(m.at)}</p>}
-            <Bubble
+            <Bubble fresh={m.at > openedAt - 2000}
               m={m}
               busy={!!busy}
               onEdit={async (x, text) => {
@@ -368,7 +384,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
             {chips && chips.length > 0 && (
               <motion.div
                 className="mt-1.5 flex flex-wrap justify-end gap-1.5"
-                initial={{ opacity: 0, y: 6 }}
+                initial={m.at > openedAt - 2000 ? { opacity: 0, y: 6 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
               >
@@ -531,7 +547,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   );
 }
 
-function Bubble({ m, onEdit, busy }: { m: Message; onEdit: (m: Message, text: string) => void; busy: boolean }) {
+function Bubble({ m, onEdit, busy, fresh = true }: { m: Message; onEdit: (m: Message, text: string) => void; busy: boolean; fresh?: boolean }) {
   const user = m.role === "user";
   const versions = [...(m.history ?? []), { text: m.text, at: m.at, replies: [] as { text: string; at: number }[] }];
   const [vi, setVi] = useState(versions.length - 1); // which version is shown (last = current)
@@ -550,7 +566,7 @@ function Bubble({ m, onEdit, busy }: { m: Message; onEdit: (m: Message, text: st
   const act = "press flex h-7 w-7 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-bg-soft hover:text-ink";
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+      initial={fresh ? { opacity: 0, y: 10, scale: 0.98 } : false}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
       className={cn("group flex items-start gap-2.5", user && "justify-end")}

@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Clock, FileText, MapPin, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { prepAppointment } from "@/lib/assistant";
+import { useNow, usePersisted } from "@/lib/hooks";
 import { DAY, atTime, dayKey, fmtTime, relDay, startOfDay } from "@/lib/time";
 import type { Appointment } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -27,9 +28,11 @@ const KIND_TONE: Record<Appointment["kind"], "orange" | "blue" | "green" | "purp
 };
 
 export function Calendar({ nav }: { nav: Nav }) {
-  const [view, setView] = useState<"week" | "month">("week");
+  const [view, setView] = usePersisted<"week" | "month">("calendar.view", "week");
   const [sel, setSel] = useState(() => startOfDay());
   const [cursor, setCursor] = useState(() => startOfDay());
+  const [dir, setDir] = useState(0);
+  const now = useNow();
   const [adding, setAdding] = useState(false);
   const apptsQ = useLiveQuery(() => db.appointments.orderBy("at").toArray(), []);
   const appts: Appointment[] = apptsQ ?? [];
@@ -48,14 +51,22 @@ export function Calendar({ nav }: { nav: Nav }) {
         })();
   const month = new Date(cursor).getMonth();
   const selected = byDay.get(dayKey(sel)) ?? [];
-  const upcoming = appts.filter((a) => a.at >= startOfDay()).slice(0, 5);
+  const upcoming = appts.filter((a) => a.at >= now).slice(0, 5);
+  const next = upcoming[0];
+  const showsToday = days.some((d) => dayKey(d) === dayKey());
 
-  const shift = (dir: number) => {
-    if (view === "week") setCursor(cursor + dir * 7 * DAY);
+  const shift = (d: number) => {
+    setDir(d);
+    if (view === "week") setCursor(cursor + d * 7 * DAY);
     else {
-      const d = new Date(cursor);
-      setCursor(new Date(d.getFullYear(), d.getMonth() + dir, 1).getTime());
+      const c = new Date(cursor);
+      setCursor(new Date(c.getFullYear(), c.getMonth() + d, 1).getTime());
     }
+  };
+  const goToday = () => {
+    setDir(cursor < startOfDay() ? 1 : -1);
+    setCursor(startOfDay());
+    setSel(startOfDay());
   };
 
   if (!apptsQ) return <div className="min-h-[70vh]" aria-busy="true" />;
@@ -64,18 +75,25 @@ export function Calendar({ nav }: { nav: Nav }) {
     <div className="pb-8">
       <ScreenHeader title="Calendar" right={<Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add</Button>} />
       <div className="space-y-4 px-4">
+        {next && <NextUp a={next} onOpen={() => nav.open({ name: "appointment", id: next.id! })} />}
         <div className="rounded-[28px] bg-bg-soft p-4">
           <div className="mb-3 flex items-center justify-between">
-            <button onClick={() => shift(-1)} aria-label="Previous" className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-white"><ChevronLeft size={18} /></button>
+            <button onClick={() => shift(-1)} aria-label="Previous" className="press flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white"><ChevronLeft size={18} /></button>
             <div className="flex items-center gap-2">
-              <p className="font-display text-[17px] font-semibold">{new Date(view === "week" ? weekStart : cursor).toLocaleDateString([], { month: "long", year: "numeric" })}</p>
+              <p className="font-display text-[17px] font-semibold tabular-nums">{new Date(view === "week" ? weekStart : cursor).toLocaleDateString([], { month: "long", year: "numeric" })}</p>
+              {!showsToday && (
+                <motion.button initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} onClick={goToday} className="press rounded-full bg-white px-2.5 py-0.5 text-[12px] font-semibold ring-1 ring-line">
+                  Today
+                </motion.button>
+              )}
             </div>
-            <button onClick={() => shift(1)} aria-label="Next" className="press flex h-9 w-9 items-center justify-center rounded-full hover:bg-white"><ChevronRight size={18} /></button>
+            <button onClick={() => shift(1)} aria-label="Next" className="press flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white"><ChevronRight size={18} /></button>
           </div>
           <div className="mb-3 flex justify-center gap-1 rounded-full bg-white p-1" role="tablist">
             {(["week", "month"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cn("press h-8 flex-1 rounded-full text-[13.5px] font-semibold capitalize", view === v ? "bg-btn text-white" : "text-ink-soft")}>
-                {v}
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => { setDir(0); setView(v); }} className={cn("press relative h-8 flex-1 rounded-full text-[13.5px] font-semibold capitalize transition-colors", view === v ? "text-white" : "text-ink-soft hover:text-ink")}>
+                {view === v && <motion.span layoutId="cal-view" className="absolute inset-0 rounded-full bg-btn" transition={{ type: "spring", damping: 30, stiffness: 420 }} />}
+                <span className="relative">{v}</span>
               </button>
             ))}
           </div>
@@ -83,6 +101,14 @@ export function Calendar({ nav }: { nav: Nav }) {
             {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
               <span key={i} className="text-[11px] font-semibold text-ink-soft">{d}</span>
             ))}
+          </div>
+          <motion.div
+            key={`${view}${view === "week" ? weekStart : month}`}
+            initial={dir ? { x: dir * 28, opacity: 0 } : { y: 6, opacity: 0 }}
+            animate={{ x: 0, y: 0, opacity: 1 }}
+            transition={{ duration: 0.38, ease: [0.19, 1, 0.22, 1] }}
+            className="mt-1 grid grid-cols-7 gap-1 text-center"
+          >
             {days.map((d) => {
               const has = byDay.get(dayKey(d));
               const isSel = dayKey(d) === dayKey(sel);
@@ -95,25 +121,42 @@ export function Calendar({ nav }: { nav: Nav }) {
                   aria-label={`${new Date(d).toDateString()}${has ? `, ${has.length} appointment${has.length > 1 ? "s" : ""}` : ""}`}
                   aria-pressed={isSel}
                   className={cn(
-                    "press relative flex flex-col items-center justify-center rounded-[14px] text-[15px] font-medium",
-                    view === "week" ? "h-14" : "h-10",
-                    isSel ? "bg-btn text-white" : isToday ? "bg-white text-ink ring-1 ring-line" : out ? "text-ink-soft/40" : "text-ink",
+                    "press relative flex flex-col items-center justify-center rounded-[14px] text-[15px] font-medium transition-colors",
+                    view === "week" ? "h-16" : "h-11",
+                    !isSel && "hover:bg-white/70",
+                    isSel ? "text-white" : out ? "text-ink-soft/40" : "text-ink",
                   )}
                 >
-                  {new Date(d).getDate()}
-                  {has && <span className={cn("absolute bottom-1.5 h-1.5 w-1.5 rounded-full", isSel ? "bg-butter" : "bg-orange")} />}
+                  {isSel && <motion.span layoutId="cal-sel" className="absolute inset-0 rounded-[14px] bg-btn" transition={{ type: "spring", damping: 32, stiffness: 460 }} />}
+                  {isToday && !isSel && <span className="absolute inset-0 rounded-[14px] bg-white ring-1 ring-line" />}
+                  {view === "week" && <span className={cn("relative text-[10.5px] font-semibold uppercase", isSel ? "text-white/70" : "text-ink-soft")}>{new Date(d).toLocaleDateString([], { month: "short" })}</span>}
+                  <span className="relative tabular-nums">{new Date(d).getDate()}</span>
+                  {has && (
+                    <span className="relative mt-0.5 flex gap-[3px]">
+                      {has.slice(0, 3).map((a) => (
+                        <span key={a.id} className="h-1.5 w-1.5 rounded-full" style={{ background: isSel ? "#FFD27A" : DOT[KIND_TONE[a.kind]] }} />
+                      ))}
+                    </span>
+                  )}
                 </button>
               );
             })}
+          </motion.div>
+          <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11.5px] text-ink-soft">
+            {(["doctor", "lab", "eye", "foot"] as const).map((k) => (
+              <span key={k} className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full" style={{ background: DOT[KIND_TONE[k]] }} />{KIND_LABEL[k]}</span>
+            ))}
           </div>
         </div>
 
         <section aria-label="Selected day">
           <h2 className="mb-2 px-1 font-display text-[18px] font-semibold">{relDay(sel)}</h2>
           {selected.length ? (
-            <ul className="space-y-2">{selected.map((a) => <ApptRow key={a.id} a={a} onOpen={() => nav.open({ name: "appointment", id: a.id! })} />)}</ul>
+            <motion.ul key={dayKey(sel)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }} className="space-y-2">{selected.map((a) => <ApptRow key={a.id} a={a} onOpen={() => nav.open({ name: "appointment", id: a.id! })} />)}</motion.ul>
           ) : (
-            <p className="rounded-[22px] px-4 py-4 text-[14px] text-ink-soft ring-1 ring-line">Nothing planned.</p>
+            <button onClick={() => setAdding(true)} className="press flex w-full items-center gap-3 rounded-[22px] px-4 py-3.5 text-left text-[14px] text-ink-soft border border-dashed border-line transition-colors hover:bg-bg-soft">
+              <Plus size={16} /> Nothing planned. Add a visit, lab test or check.
+            </button>
           )}
         </section>
 
@@ -128,6 +171,40 @@ export function Calendar({ nav }: { nav: Nav }) {
       </div>
       <AddAppointment open={adding} day={sel} onClose={() => setAdding(false)} />
     </div>
+  );
+}
+
+const DOT: Record<(typeof KIND_TONE)[Appointment["kind"]], string> = { orange: "#FF5A1F", blue: "#4DACFF", green: "#45C37B", purple: "#9B7BF2", butter: "#E9B23C" };
+
+function countdown(at: number) {
+  const days = Math.round((startOfDay(at) - startOfDay()) / DAY);
+  return days === 0 ? `Today at ${fmtTime(at)}` : days === 1 ? `Tomorrow at ${fmtTime(at)}` : `In ${days} days · ${new Date(at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}, ${fmtTime(at)}`;
+}
+
+/** The next visit, front and centre, one tap from prep. */
+function NextUp({ a, onOpen }: { a: Appointment; onOpen: () => void }) {
+  const days = Math.round((startOfDay(a.at) - startOfDay()) / DAY);
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.19, 1, 0.22, 1] }}
+      onClick={onOpen}
+      className="press group relative flex w-full items-center gap-4 overflow-hidden rounded-[28px] bg-[#eaf5ff] p-5 text-left transition-colors hover:bg-[#e0f0ff]"
+    >
+      <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-[20px] bg-white shadow-[0_6px_20px_-10px_rgba(0,0,0,0.25)]">
+        <span className="text-[11px] font-semibold text-orange uppercase">{new Date(a.at).toLocaleDateString([], { month: "short" })}</span>
+        <span className="font-display text-[26px] leading-none font-semibold tabular-nums">{new Date(a.at).getDate()}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[12.5px] font-semibold text-blue-ink">{days <= 0 ? "Today" : days === 1 ? "Tomorrow" : "Next up"}</p>
+        <p className="truncate font-display text-[18px] leading-tight font-semibold">{a.title}</p>
+        <p className="mt-0.5 truncate text-[13px] text-ink-soft">{countdown(a.at)}{a.location ? ` · ${a.location}` : ""}</p>
+      </div>
+      <span className="flex shrink-0 items-center gap-1 rounded-full bg-btn px-3 py-2 text-[13px] font-semibold text-white transition-transform group-hover:translate-x-0.5">
+        <Sparkles size={14} /> Prep
+      </span>
+    </motion.button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { usePersisted } from "@/lib/hooks";
 import { useLiveQuery } from "dexie-react-hooks";
 import { runJob, useJob } from "@/lib/jobs";
 import { AnimatePresence, motion } from "motion/react";
@@ -25,7 +25,7 @@ function renderBody(body: string) {
 export function Summary({ onBack }: { onBack: () => void }) {
   const profile = useProfile();
   const online = useOnline();
-  const [days, setDays] = useState(14);
+  const [days, setDays] = usePersisted("summary.days", 14);
   // the summary keeps generating in the background if you leave this screen
   const job = useJob<{ sections: ReportSection[]; source: Source }>("summary");
   const busy = job?.status === "running";
