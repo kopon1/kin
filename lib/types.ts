@@ -75,6 +75,8 @@ export interface Message {
   id?: number;
   role: "user" | "kin";
   text: string;
+  /** what Kin did on the way to this reply (shown folded under it) */
+  steps?: string[];
   /** small JPEG data URL for a photo the person sent */
   image?: string;
   at: number;

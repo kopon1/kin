@@ -104,7 +104,10 @@ export async function sendMessage(
       await paceReply(replyText, hooks);
     }
   }
-  const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level, thread };
+  const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level, thread, steps: [...steps] };
+  // let the step list finish playing before the reply replaces it (a burst of instant checks looks broken)
+  const minShow = steps.length * 520 + 300 - (Date.now() - now);
+  if (minShow > 0 && !safety) await new Promise((r) => setTimeout(r, minShow));
   reply.id = await db.messages.add(reply);
   return { reply, chips, safety };
 }

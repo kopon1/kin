@@ -400,11 +400,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
             <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-end gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5f2ff]"><KinMark size={17} /></span>
               <div className="max-w-[80%] rounded-[20px] rounded-bl-[6px] bg-bg-soft px-4 py-2.5 text-[15.5px] leading-[1.45]">
-                {draft ? (
-                  <span className="whitespace-pre-wrap">{draft}</span>
-                ) : (
-                  <WorkingSteps steps={(job?.partial as string[] | undefined) ?? []} startedAt={job?.startedAt ?? 0} />
-                )}
+                <WorkingSteps steps={(job?.partial as string[] | undefined) ?? []} startedAt={job?.startedAt ?? 0} draft={draft} />
               </div>
             </motion.div>
           )}
@@ -619,6 +615,7 @@ function Bubble({ m, onEdit, busy, fresh = true }: { m: Message; onEdit: (m: Mes
             )}
           >
             {m.proactive && <span className="mb-0.5 block text-[12px] font-semibold text-blue-ink">Kin spoke first</span>}
+            {!user && m.steps && m.steps.length > 1 && <StepsDisclosure steps={m.steps} ms={m.ms} />}
             {user ? (old ? old.text : m.text) : noDashes(m.text)}
           </div>
         )}
@@ -680,40 +677,119 @@ function Bubble({ m, onEdit, busy, fresh = true }: { m: Message; onEdit: (m: Mes
   );
 }
 
-/** Live "what Kin is doing" list while a reply is on its way, with a running timer. */
-function WorkingSteps({ steps, startedAt }: { steps: string[]; startedAt: number }) {
+/** Kin's working glyph: an eight-ray sparkle that turns and breathes (brand blue). */
+function Sparkle({ size = 16 }: { size?: number }) {
+  return (
+    <motion.svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="shrink-0 text-blue"
+      animate={{ rotate: 360, scale: [1, 0.82, 1] }}
+      transition={{ rotate: { duration: 2.4, repeat: Infinity, ease: "linear" }, scale: { duration: 1.2, repeat: Infinity, ease: "easeInOut" } }}
+      aria-hidden
+    >
+      {Array.from({ length: 8 }, (_, i) => (
+        <rect key={i} x={11} y={2} width={2} height={8} rx={1} fill="currentColor" opacity={i % 2 ? 0.55 : 1} transform={`rotate(${i * 45} 12 12)`} />
+      ))}
+    </motion.svg>
+  );
+}
+
+const WORKING = ["Thinking it over", "Connecting the dots", "Checking your patterns", "Counting the carbs", "Looking back at your week", "Choosing the right words", "Weighing what matters today", "Putting it together"];
+const STEP_MS = 520;
+
+/** Live "what Kin is doing" list while a reply is on its way. Steps are revealed at a steady
+ *  rhythm (never a burst of instant checks); the long writing step rotates through working words. */
+function WorkingSteps({ steps, startedAt, draft }: { steps: string[]; startedAt: number; draft?: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(id);
   }, []);
-  const list = steps.length ? steps : ["Reading your message"];
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const all = steps.length ? steps : ["Reading your message"];
+  const elapsed = Math.max(0, now - startedAt);
+  const shown = Math.min(all.length, 1 + Math.floor(elapsed / STEP_MS));
+  const caughtUp = shown >= all.length;
+  const writing = caughtUp && /writing/i.test(all[all.length - 1]);
+  const word = WORKING[Math.floor(elapsed / 2400) % WORKING.length];
+  const secs = Math.floor(elapsed / 1000);
+
+  // once the reply streams (and the steps have played out) they fold into one line above it
+  if (draft && caughtUp)
+    return (
+      <>
+        <p className="mb-1.5 flex items-center gap-1.5 text-[12px] text-ink-soft">
+          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-green text-white"><Check size={9} strokeWidth={3.5} /></span>
+          {all.length} steps · {secs}s
+        </p>
+        <span className="whitespace-pre-wrap">{draft}</span>
+      </>
+    );
+
   return (
-    <div className="min-w-[220px] space-y-1.5 py-0.5" role="status" aria-live="polite">
-      {list.map((st, i) => {
-        const current = i === list.length - 1;
+    <div className="min-w-[230px] space-y-1.5 py-0.5" role="status" aria-live="polite">
+      {all.slice(0, shown).map((st, i) => {
+        const current = i === shown - 1 && !(caughtUp && !writing && draft);
+        const label = current && writing ? word : st;
         return (
-          <motion.p
-            key={st + i}
-            initial={{ opacity: 0, x: -4 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
             className={cn("flex items-center gap-2 text-[14px]", current ? "text-ink" : "text-ink-soft")}
           >
             {current ? (
-              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <span className="absolute h-4 w-4 animate-ping rounded-full bg-blue/30" />
-                <span className="h-2 w-2 rounded-full bg-blue" />
-              </span>
+              <span className="flex h-4 w-4 items-center justify-center"><Sparkle /></span>
             ) : (
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green text-white"><Check size={10} strokeWidth={3.5} /></span>
+              <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 14, stiffness: 400 }} className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green text-white">
+                <Check size={10} strokeWidth={3.5} />
+              </motion.span>
             )}
-            <span className={cn(current && "shimmer")}>{st}{current ? "…" : ""}</span>
-          </motion.p>
+            <span className="relative h-[20px] overflow-hidden">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={label}
+                  initial={{ y: 14, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -14, opacity: 0 }}
+                  transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
+                  className={cn("block whitespace-nowrap", current && "shimmer")}
+                >
+                  {label}{current ? "…" : ""}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          </motion.div>
         );
       })}
-      {secs >= 3 && <p className="pl-6 text-[11.5px] text-ink-soft tabular-nums">{secs}s{secs >= 12 ? " · still on it" : ""}</p>}
+      {secs >= 4 && <p className="pl-6 text-[11.5px] text-ink-soft tabular-nums">{secs}s</p>}
+    </div>
+  );
+}
+
+/** Under a saved reply: what Kin did to get there, folded away until you open it. */
+function StepsDisclosure({ steps, ms }: { steps: string[]; ms?: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-1.5">
+      <button onClick={() => setOpen(!open)} className="flex items-center gap-1.5 text-[12px] text-ink-soft transition-colors hover:text-ink" aria-expanded={open}>
+        <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-green text-white"><Check size={9} strokeWidth={3.5} /></span>
+        {steps.length} steps{ms ? ` · ${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s` : ""}
+        <ChevronRight size={12} className={cn("transition-transform", open && "rotate-90")} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }} className="overflow-hidden">
+            {steps.map((st, i) => (
+              <li key={i} className="flex items-center gap-2 pt-1.5 pl-0.5 text-[12.5px] text-ink-soft">
+                <span className="h-1 w-1 rounded-full bg-ink-soft/60" /> {st}
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
