@@ -43,20 +43,21 @@ export async function aiSuggestions(context: string, lastExchange: string): Prom
   if (!lastExchange.trim()) return null; // only follow-ups; nothing to follow up on yet
   const s = await getSettings();
   const key = `${dayKey()}|${lastExchange.length}|${lastExchange.slice(-60)}`;
-  if (s.suggest?.key === key && s.suggest.items.length) return s.suggest.items.filter((i) => !/\d/.test(i));
+  if (s.suggest?.key === key && s.suggest.items.length) return s.suggest.items.filter((i) => !/\d/.test(i) && !/\b(you|your|you're)\b/i.test(i));
   // suggestions are nice-to-have: never spend quota on them more than once a minute, or while the cloud is paused
   if (cloudPaused() || Date.now() - lastAiSuggest < 60_000) return null;
   lastAiSuggest = Date.now();
   try {
     const res = await generateText({
       system:
-        "You write tap-to-send follow-up questions for a diabetes companion chat. Output 2 lines, nothing else. Each is a short question (under 8 words) THE USER would naturally ask next, directly following the last exchange. Stay on the topic just discussed and their own data. Do not suggest logging, new activities or people they didn't mention. No numbers, no quotes, no emoji, no dosing questions.",
+        "You write tap-to-send buttons for a diabetes companion chat. The PERSON taps one and it is sent to the assistant as their own message, so write it in their voice, first person (I, my, me), speaking TO the assistant. Never address the person as \"you\". Good: \"Why was my afternoon higher?\", \"What helps my mornings?\", \"How was my week overall?\". Bad: \"Did you walk after dinner?\", \"How was your evening meal?\". Output 2 lines, nothing else. Each under 8 words, ending with a question mark, following directly from the last exchange and their own data. No numbers, no quotes, no emoji, no dosing questions.",
       prompt: `What the assistant knows:\n${context}\n\nLast exchange:\n${lastExchange}\n\nWrite the 2 follow-up questions.`,
     });
     const items = res.text
       .split("\n")
       .map((l) => l.replace(/^[\s\-*•\d.)"']+|["']+$/g, "").trim())
-      .filter((l) => l.length > 4 && l.length < 60 && l.endsWith("?") && !/\d/.test(l) && !/dose|insulin units|increase|decrease/i.test(l))
+      // the person sends these to Kin: anything written to "you" is from the wrong side of the chat
+      .filter((l) => l.length > 4 && l.length < 60 && l.endsWith("?") && !/\d/.test(l) && !/dose|insulin units|increase|decrease/i.test(l) && !/\b(you|your|you're|yours|yourself)\b/i.test(l))
       .slice(0, 2);
     if (!items.length) return null;
     await patchSettings({ suggest: { key, items } });
