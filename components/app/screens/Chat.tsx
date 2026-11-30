@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, ImagePlus, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, ImagePlus, MoreHorizontal, Pencil, SquarePen, Trash2, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { runJob, useJob } from "@/lib/jobs";
 import { sendMessage, sendPhoto, maybeProactive } from "@/lib/assistant";
@@ -60,9 +60,22 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sentPending = useRef(false);
+  const [attached, setAttached] = useState<Awaited<ReturnType<typeof toJpeg>> | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     maybeProactive();
+    // open ready to type (not on touch screens, where it would pop the keyboard over the chat)
+    if (matchMedia("(pointer: fine)").matches) setTimeout(() => inputRef.current?.focus(), 80);
+    // typing anywhere on the chat screen goes into the box
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+      if (t.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => {
     aiAvailability().then((a) =>
@@ -81,6 +94,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
 
   const send = async (raw: string, history?: Message["history"]) => {
     const t = raw.trim();
+    if (attached && !history) return sendAttached(t);
     if (!t || busy) return;
     setText("");
     setMood("thinking");
@@ -104,13 +118,23 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
   };
 
   const photoRef = useRef<HTMLInputElement>(null);
-  const sendPhotoFile = async (f?: File | null) => {
-    if (!f || busy) return;
-    const caption = text.trim();
+  const attach = async (f?: File | null) => {
+    if (!f || !f.type.startsWith("image/")) return;
+    try {
+      setAttached(await toJpeg(f));
+    } catch {
+      kinReact("oops");
+    }
+    if (photoRef.current) photoRef.current.value = "";
+    inputRef.current?.focus();
+  };
+  const sendAttached = async (caption: string) => {
+    if (!attached || busy) return;
+    const img = attached;
+    setAttached(null);
     setText("");
     setMood("thinking");
     try {
-      const img = await toJpeg(f);
       const r = await runJob("chat", (up) => sendPhoto(img, caption, { onPhase: (phase) => up({ phase }) }));
       if (r) {
         setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
@@ -121,7 +145,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       console.error(e);
       setMood("concerned");
     } finally {
-      if (photoRef.current) photoRef.current.value = "";
+      inputRef.current?.focus();
     }
   };
 
@@ -397,8 +421,32 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           </AnimatePresence>
         </div>
       )}
+      {attached && (
+        <div className="flex items-center gap-3 border-t border-line bg-white px-[max(16px,calc((100%-840px)/2))] pt-3">
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={attached.thumb} alt="Photo to send" className="h-16 w-16 rounded-[14px] object-cover ring-1 ring-line" />
+            <button type="button" onClick={() => setAttached(null)} aria-label="Remove photo" className="press absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-btn text-white">
+              <X size={13} strokeWidth={2.5} />
+            </button>
+          </div>
+          <p className="text-[13px] text-ink-soft">Add a note if you like, then send. Kin reads labels, meters, meals, drinks and appointment cards.</p>
+        </div>
+      )}
       <form
-        className="flex items-end gap-2 border-t border-line bg-white px-[max(16px,calc((100%-840px)/2))] py-3 pb-5 @3xl:pb-3"
+        onDragOver={(e) => {
+          if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) {
+            e.preventDefault();
+            setDragging(true);
+          }
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          attach([...e.dataTransfer.files].find((f) => f.type.startsWith("image/")));
+        }}
+        className={cn("flex items-end gap-2 bg-white px-[max(16px,calc((100%-840px)/2))] py-3 pb-5 transition-colors @3xl:pb-3", !attached && "border-t border-line", dragging && "bg-[#f2f8ff]")}
         onSubmit={(e) => {
           e.preventDefault();
           send(text);
@@ -413,7 +461,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           onScan={() => setScanning(true)}
           onAsk={(q) => send(q)}
         />
-        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => sendPhotoFile(e.target.files?.[0])} />
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => attach(e.target.files?.[0])} />
         <button
           type="button"
           onClick={() => photoRef.current?.click()}
@@ -431,18 +479,25 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const img = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+            if (img) {
+              e.preventDefault();
+              attach(img);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               send(text);
             }
           }}
-          placeholder="Message Kin…"
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] bg-bg-soft px-4 py-2.5 text-[16px] leading-[1.4] outline-none ring-1 ring-transparent transition focus:bg-white focus:ring-ink/15"
+          placeholder={attached ? "Add a note (optional)…" : "Message Kin, or paste a photo…"}
+          className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] [field-sizing:content] bg-bg-soft px-4 py-2.5 text-[16px] leading-[1.4] outline-none ring-1 ring-transparent transition focus:bg-white focus:ring-ink/15"
         />
         <button
           type="submit"
-          disabled={!text.trim() || !!busy}
+          disabled={(!text.trim() && !attached) || !!busy}
           aria-label="Send"
           className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-btn text-white disabled:opacity-30"
         >
