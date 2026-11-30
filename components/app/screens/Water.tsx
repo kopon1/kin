@@ -20,6 +20,7 @@ export function Water({ onBack }: { onBack: () => void }) {
   const today = startOfDay(now);
   const logs = useLiveQuery(() => db.logs.where("at").above(today - 6 * DAY).filter((l) => l.type === "water").sortBy("at"), [today], [] as LogEntry[]);
   const [step, setStep] = useState(250);
+  const [picked, setPicked] = useState<number | null>(null); // a past day tapped in the week chart
 
   const todays = logs.filter((l) => l.at >= today);
   const total = todays.reduce((a, l) => a + (l.value ?? 0), 0);
@@ -31,6 +32,12 @@ export function Water({ onBack }: { onBack: () => void }) {
   });
   const max = Math.max(goal * 1.2, ...days.map((d) => d.ml * 1.08));
   const hitDays = days.filter((d) => d.ml >= goal).length;
+  const avg = Math.round(days.reduce((a, d) => a + d.ml, 0) / 7);
+  const selDay = picked != null && picked !== today ? picked : today;
+  const isToday = selDay === today;
+  const selLogs = isToday ? todays : logs.filter((l) => l.at >= selDay && l.at < selDay + DAY);
+  const selTotal = selLogs.reduce((a, l) => a + (l.value ?? 0), 0);
+  const L = (ml: number) => (ml / 1000).toFixed(1).replace(/\.0$/, "");
 
   const setGoal = (ml: number) => db.profile.update("me", { waterGoalMl: Math.max(500, Math.min(5000, ml)) });
 
@@ -92,9 +99,10 @@ export function Water({ onBack }: { onBack: () => void }) {
                 role="radio"
                 aria-checked={step === a}
                 onClick={() => setStep(a)}
-                className={cn("press h-8 rounded-full px-3 text-[13px] font-semibold", step === a ? "bg-white text-ink" : "text-blue-ink")}
+                className={cn("press relative h-8 rounded-full px-3 text-[13px] font-semibold transition-colors", step === a ? "text-ink" : "text-blue-ink hover:text-ink")}
               >
-                {a === 150 ? "Cup 150 ml" : a === 250 ? "Glass 250 ml" : "Bottle 500 ml"}
+                {step === a && <motion.span layoutId="water-size" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", damping: 30, stiffness: 420 }} />}
+                <span className="relative">{a === 150 ? "Cup 150 ml" : a === 250 ? "Glass 250 ml" : "Bottle 500 ml"}</span>
               </button>
             ))}
           </div>
@@ -104,24 +112,33 @@ export function Water({ onBack }: { onBack: () => void }) {
         <section className="rounded-[28px] bg-bg-soft p-5" aria-label="Last 7 days">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-[18px] font-semibold">Last 7 days</h2>
-            <p className="text-[13px] text-ink-soft">Goal hit {hitDays} of 7 days</p>
+            <p className="text-[13px] text-ink-soft">Goal hit {hitDays} of 7 · avg {L(avg)} L</p>
           </div>
-          <div className="relative mt-5 flex h-[150px] items-end gap-2">
+          <div className="relative mt-6 flex h-[160px] items-end gap-2">
             <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-blue/60" style={{ bottom: `${(goal / max) * 100}%` }}>
               <span className="absolute -top-5 right-0 text-[11px] font-medium text-blue-ink">{goal / 1000} L goal</span>
             </div>
-            {days.map((d, i) => (
-              <div key={d.s} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                <motion.div
-                  className={cn("w-full max-w-[34px] rounded-[10px]", d.ml >= goal ? "bg-blue" : "bg-[#b9dcff]", i === 6 && "ring-2 ring-blue ring-offset-2 ring-offset-bg-soft")}
-                  initial={{ height: 0 }}
-                  animate={{ height: `${Math.max(3, (d.ml / max) * 100)}%` }}
-                  transition={{ duration: 0.8, ease: [0.19, 1, 0.22, 1], delay: i * 0.04 }}
-                  title={`${(d.ml / 1000).toFixed(1)} L`}
-                />
-                <span className={cn("text-[12px]", i === 6 ? "font-semibold text-ink" : "text-ink-soft")}>{d.label}</span>
-              </div>
-            ))}
+            {days.map((d, i) => {
+              const on = d.s === selDay;
+              return (
+                <button
+                  key={d.s}
+                  onClick={() => setPicked(d.s)}
+                  aria-pressed={on}
+                  aria-label={`${new Date(d.s).toLocaleDateString([], { weekday: "long" })}: ${L(d.ml)} litres`}
+                  className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                >
+                  <span className={cn("text-[11px] font-semibold tabular-nums transition-colors", on ? "text-ink" : "text-ink-soft/70 group-hover:text-ink-soft")}>{d.ml ? L(d.ml) : ""}</span>
+                  <motion.div
+                    className={cn("w-full max-w-[34px] rounded-[10px] transition-[box-shadow,background-color]", d.ml >= goal ? "bg-blue" : "bg-[#b9dcff] group-hover:bg-[#a6d2ff]", on && "ring-2 ring-blue ring-offset-2 ring-offset-bg-soft")}
+                    initial={{ height: 0 }}
+                    animate={{ height: `${Math.max(3, (d.ml / max) * 100)}%` }}
+                    transition={{ duration: 0.8, ease: [0.19, 1, 0.22, 1], delay: i * 0.04 }}
+                  />
+                  <span className={cn("text-[12px] transition-colors", on ? "font-semibold text-ink" : "text-ink-soft")}>{i === 6 ? "Today" : d.label}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -138,24 +155,34 @@ export function Water({ onBack }: { onBack: () => void }) {
           </div>
         </section>
 
-        {/* Today's drinks */}
-        <section aria-label="Today's drinks">
-          <h2 className="px-1 font-display text-[18px] font-semibold">Today&apos;s drinks</h2>
-          {todays.length === 0 ? (
-            <p className="mt-2 px-1 text-[14px] text-ink-soft">Nothing yet. Tap Add, or tell Kin &quot;had a glass of water&quot;.</p>
+        {/* Drinks for the selected day */}
+        <section aria-label={isToday ? "Today's drinks" : "Drinks that day"}>
+          <div className="flex items-baseline justify-between px-1">
+            <h2 className="font-display text-[18px] font-semibold">{isToday ? "Today's drinks" : new Date(selDay).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}</h2>
+            {!isToday ? (
+              <button onClick={() => setPicked(null)} className="press text-[13px] font-semibold text-blue-ink">Back to today</button>
+            ) : (
+              selLogs.length > 0 && <span className="text-[13px] text-ink-soft tabular-nums">{selLogs.length} drinks · {L(selTotal)} L</span>
+            )}
+          </div>
+          {!isToday && <p className="px-1 text-[13px] text-ink-soft tabular-nums">{selLogs.length} drinks · {L(selTotal)} L of {L(goal)} L{selTotal >= goal ? " · goal reached" : ""}</p>}
+          {selLogs.length === 0 ? (
+            <p className="mt-2 px-1 text-[14px] text-ink-soft">{isToday ? <>Nothing yet. Tap Add, or tell Kin &quot;had a glass of water&quot;.</> : "No drinks logged that day."}</p>
           ) : (
-            <ul className="mt-2 space-y-2">
-              {[...todays].reverse().map((l) => (
+            <motion.ul key={selDay} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }} className="mt-2 space-y-2">
+              {[...selLogs].reverse().map((l) => (
                 <li key={l.id} className="flex items-center gap-3 rounded-[18px] bg-bg-soft px-4 py-3">
                   <IconCircle tone="blue" size={32}><Droplets size={15} /></IconCircle>
                   <span className="flex-1 font-medium">{l.value} ml</span>
                   <span className="text-[13px] text-ink-soft">{fmtTime(l.at)}</span>
-                  <button onClick={() => db.logs.delete(l.id!)} aria-label={`Delete ${l.value} ml at ${fmtTime(l.at)}`} className="press flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-white">
-                    <Trash2 size={15} />
-                  </button>
+                  {isToday && (
+                    <button onClick={() => db.logs.delete(l.id!)} aria-label={`Delete ${l.value} ml at ${fmtTime(l.at)}`} className="press flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-white">
+                      <Trash2 size={15} />
+                    </button>
+                  )}
                 </li>
               ))}
-            </ul>
+            </motion.ul>
           )}
         </section>
       </div>
