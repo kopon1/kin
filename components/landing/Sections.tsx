@@ -1,4 +1,5 @@
 "use client";
+import { openVideo } from "./VideoModal";
 import { useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
@@ -15,7 +16,6 @@ import { GITHUB_URL } from "./Nav";
 import { NOT_MEDICAL_ADVICE } from "@/lib/safety";
 
 gsap.registerPlugin(useGSAP, MotionPathPlugin);
-const VIDEO_URL = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL || "#phones";
 
 /* ── Soft grey two-column feature list ───────────────────────────────── */
 const FEATURES = [
@@ -44,7 +44,7 @@ export function FeatureList() {
 /* ── Alternating feature rows ────────────────────────────────────────── */
 function WatchDemo({ title }: { title: string }) {
   return (
-    <a href={VIDEO_URL} data-reveal className="group mt-8 inline-flex items-center gap-4 rounded-[14px] p-2 pr-6 transition-shadow duration-100 hover:shadow-[0_0_0_1px_#ECEAE6]">
+    <a href="#video" onClick={openVideo} data-reveal className="group mt-8 inline-flex items-center gap-4 rounded-[14px] p-2 pr-6 transition-shadow duration-100 hover:shadow-[0_0_0_1px_#ECEAE6]">
       <span className="relative flex h-[52px] w-[84px] items-center justify-center overflow-hidden rounded-[10px] bg-[#e5f2ff]">
         <KinMark size={26} happy />
         <span className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-0 transition-opacity group-hover:opacity-100"><Play size={18} fill="white" className="text-white" /></span>
@@ -161,7 +161,7 @@ export function FeatureRows() {
         check="text-blue-ink"
         title="Runs on your device. Calls the cloud only when you ask."
         body="Kin uses Gemini Nano built into Chrome, so most replies never leave your computer. Your memories and logs live in your browser. The cloud is a backup, not a default."
-        items={["On-device Gemini Nano", "Data stays in your browser", "No account needed", "Export or delete anytime"]}
+        items={["On-device Gemini Nano", "Works offline", "Your history stays with you", "Export anytime"]}
         art={<PrivateArt />}
         demo="Private by default"
       />

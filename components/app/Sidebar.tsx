@@ -55,7 +55,7 @@ export function Sidebar({ tab, nav }: { tab: Tab; nav: Nav }) {
         <button onClick={() => setView("phone")} className="press flex h-10 w-full items-center justify-center gap-2 rounded-full bg-white text-[14px] font-semibold ring-1 ring-line hover:bg-btn-soft">
           <Smartphone size={16} /> Phone preview
         </button>
-        <p className="px-2 text-[12px] leading-snug text-ink-soft">Your data stays in this browser. Kin is not medical advice.</p>
+        <p className="px-2 text-[12px] leading-snug text-ink-soft">Runs on your device with Gemini Nano.</p>
       </div>
     </aside>
   );

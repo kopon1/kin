@@ -79,7 +79,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
         <button onClick={() => setEditProfile(true)} className="press flex w-full items-center gap-4 rounded-[28px] bg-bg-soft p-4 text-left">
           {profile.isDemo && profile.name === "Maya" ? <MayaAvatar size={56} /> : <InitialAvatar name={profile.name} size={56} />}
           <div className="flex-1">
-            <p className="font-display text-[20px] font-semibold">{profile.name}{profile.isDemo && <span className="ml-2 align-middle text-[12px] font-medium text-ink-soft">demo patient</span>}</p>
+            <p className="font-display text-[20px] font-semibold">{profile.name}</p>
             <p className="text-[13px] text-ink-soft">
               {profile.diabetesType.replace("type", "Type ")} · {unitLabel(units)} · target {fromMgdl(profile.targetLow, units)} to {fromMgdl(profile.targetHigh, units)}
             </p>
@@ -236,10 +236,10 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
             <Row
               key={p.id}
               icon={<IconCircle tone={p.id === "daniel" ? "orange" : p.id === "rosa" ? "green" : "soft"} size={34}><UserRound size={16} /></IconCircle>}
-              title={`Demo patient: ${p.name} · ${p.tag}`}
+              title={`Sample patient: ${p.name} · ${p.tag}`}
               sub={p.blurb}
               onClick={async () => {
-                if (confirm(`Replace all data on this device with the demo patient ${p.name}?`)) await seedDemo(p.id);
+                if (confirm(`Load ${p.name}'s month of sample data? This replaces what Kin has on this device.`)) await seedDemo(p.id);
               }}
             />
           ))}
@@ -278,7 +278,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
           <p className="mt-1 text-[13.5px] text-ink-soft">
             Everything stays in this browser (IndexedDB). With on-device AI, conversations never leave your computer. The cloud is used only when on-device isn&apos;t available, or when you ask for a doctor summary.
           </p>
-          <p className="mt-3 text-[13px] font-medium text-orange-ink">{NOT_MEDICAL_ADVICE}</p>
+          <p className="mt-3 text-[12.5px] text-ink-soft">{NOT_MEDICAL_ADVICE}</p>
         </div>
       </div>
       <ProfileEditor key={editProfile ? "open" : "closed"} open={editProfile} profile={profile} onClose={() => setEditProfile(false)} />

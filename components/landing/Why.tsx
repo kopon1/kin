@@ -277,7 +277,7 @@ function Matters() {
           {[
             { icon: <ShieldCheck size={18} />, t: "Safety never depends on AI", s: "Lows and urgent highs always show fixed, pre-written steps." },
             { icon: <Stethoscope size={18} />, t: "Never diagnoses, never changes doses", s: "Dose questions go to your care team, every time." },
-            { icon: <CloudOff size={18} />, t: "Private by default", s: "No account. Your data stays in your browser." },
+            { icon: <CloudOff size={18} />, t: "Private by default", s: "Thinks on your device with Gemini Nano." },
           ].map((x) => (
             <div key={x.t} data-reveal className="flex items-start gap-4 rounded-[24px] bg-white p-5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green text-white">{x.icon}</span>
@@ -302,7 +302,7 @@ function Cta() {
           <Standalone size={104}><CalendarBuddy /></Standalone>
         </div>
         <h2 data-reveal className="text-h2 mx-auto mt-6 max-w-[600px] text-[#121212]">See it for yourself.</h2>
-        <p data-reveal className="text-body mx-auto mt-4 max-w-[480px] text-ink-body">Meet Maya, a fictional patient with a week of data, and talk to Kin. No sign-up.</p>
+        <p data-reveal className="text-body mx-auto mt-4 max-w-[480px] text-ink-body">Open Kin with a month of Maya&apos;s readings, meds and visits, and ask it anything.</p>
         <div data-reveal className="mt-8 flex flex-wrap justify-center gap-3">
           <PillLink href="/app/?demo=1">Try the demo</PillLink>
           <PillLink href="/" variant="soft">Back to Kin</PillLink>

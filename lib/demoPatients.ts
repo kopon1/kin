@@ -344,7 +344,7 @@ export async function seedRosa() {
         notes: "Bring meter and the Kin summary.",
         prep: ["Share the 30-day streak and time in range", "Ask how to plan for race-day runs", "Renew insulin prescriptions"],
       },
-      { title: "Dental cleaning", at: atTime(today + 17 * DAY, "14:00"), kind: "dental", location: "Smile Street Dental" },
+      { title: "Foot check", at: atTime(today + 17 * DAY, "14:00"), kind: "foot", location: "Northside Podiatry" },
       { title: "Eye exam", at: atTime(today + 40 * DAY, "10:00"), kind: "eye", location: "Clearview Optometry" },
       { title: "A1C lab test", at: atTime(today - 10 * DAY, "08:00"), kind: "lab", location: "Northside Lab", notes: "Result: 6.4%" },
     ],

@@ -6,10 +6,12 @@ import { Brain, ChevronRight, Map, Settings, Sparkles, UserRound } from "lucide-
 import type { Profile } from "@/lib/types";
 import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
 import { startTour } from "./Tour";
+import { DEMOS, seedDemo } from "@/lib/demo";
 import type { Nav } from "./nav";
 
 export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefined; nav: Nav }) {
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const first = profile?.name?.split(" ")[0] || "You";
 
@@ -67,7 +69,7 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
               <div className="min-w-0">
                 <p className="truncate font-display text-[17px] font-semibold">{profile?.name ?? "You"}</p>
                 <p className="text-[12.5px] text-ink-soft">
-                  {profile?.isDemo ? "Demo patient · fictional" : `${(profile?.diabetesType ?? "").replace("type", "Type ")} · ${profile?.units === "mmol" ? "mmol/L" : "mg/dL"}`}
+                  {`${(profile?.diabetesType ?? "").replace("type", "Type ")} · ${profile?.units === "mmol" ? "mmol/L" : "mg/dL"}`}
                 </p>
               </div>
             </div>
@@ -92,7 +94,31 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
                 </motion.button>
               ))}
             </div>
-            {profile?.isDemo && <p className="px-3 pt-2 pb-1.5 text-[11.5px] leading-snug text-ink-soft">Demo data lives only in this browser. Reset it any time in Settings.</p>}
+            {profile?.isDemo && (
+              <div className="mt-1 border-t border-line px-3 pt-3 pb-2">
+                <p className="text-[12px] font-medium text-ink-soft">Try another sample patient</p>
+                <div className="mt-2 flex gap-1.5">
+                  {DEMOS.map((d) => (
+                    <button
+                      key={d.id}
+                      disabled={switching}
+                      onClick={async () => {
+                        if (d.name === profile.name) return;
+                        setSwitching(true);
+                        await seedDemo(d.id);
+                        setSwitching(false);
+                        setOpen(false);
+                      }}
+                      title={d.blurb}
+                      className={`press flex-1 rounded-full px-2 py-1.5 text-[12.5px] font-medium transition-colors disabled:opacity-50 ${d.name === profile.name ? "bg-btn text-white" : "bg-bg-soft hover:bg-btn-soft"}`}
+                    >
+                      {d.name}
+                      <span className={`block text-[10.5px] font-normal ${d.name === profile.name ? "text-white/70" : "text-ink-soft"}`}>{d.tag}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

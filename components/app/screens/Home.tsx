@@ -120,9 +120,6 @@ export function Home({ nav }: { nav: Nav }) {
           <AvatarMenu profile={profile} nav={nav} />
         </div>
       </motion.header>
-      {profile?.isDemo && (
-        <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: {profile.name} is fictional. This data lives only in this browser.</p>
-      )}
 
       {recentLow && <div className="@3xl:col-span-2"><SafetyCard alert={LOW_ALERT} /></div>}
 
@@ -253,6 +250,10 @@ export function Home({ nav }: { nav: Nav }) {
                 <Chip tone={bandTone[latestBand!]} className="h-7 text-[12.5px]">{bandLabel[latestBand!]}</Chip>
                 <span className="text-[12.5px] text-ink-soft">{relDay(latest.at)} {fmtTime(latest.at)}</span>
               </div>
+              <Spark logs={logs} low={profile?.targetLow ?? 70} high={profile?.targetHigh ?? 180} />
+              <p className="mt-1 text-[12.5px] text-ink-soft tabular-nums">
+                7-day avg {fromMgdl(stats.avg, units)}{stats.count >= 14 && <> · est. A1C <span className="font-semibold text-ink">{(3.31 + 0.02392 * stats.avg).toFixed(1)}%</span></>}
+              </p>
             </>
           ) : (
             <p className="mt-1 text-[14px] text-ink-soft">No readings yet. Tell Kin your number.</p>
@@ -324,11 +325,28 @@ export function Home({ nav }: { nav: Nav }) {
       </div>
       </>
       )}
-      <p className="order-7 px-2 text-center text-[11.5px] text-ink-soft @3xl:order-none @3xl:col-span-2 @3xl:pt-4">Kin is not medical advice.</p>
       <span className="sr-only">{startOfDay(now)}</span>
       <QuickAdd open={logging} onClose={() => setLogging(false)} />
       <ScanSheet open={scanning} onClose={() => setScanning(false)} />
       <Tour />
     </div>
+  );
+}
+
+/** Tiny 7-day glucose trace over the target band, coloured by band at each reading. */
+function Spark({ logs, low, high }: { logs: { type: string; at: number; value?: number }[]; low: number; high: number }) {
+  const g = logs.filter((l) => l.type === "glucose" && typeof l.value === "number").sort((a, b) => a.at - b.at);
+  if (g.length < 3) return null;
+  const W = 200, H = 34, lo = 40, hi = 320;
+  const t0 = g[0].at, t1 = g[g.length - 1].at || t0 + 1;
+  const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * W;
+  const y = (v: number) => H - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * H;
+  const color = (v: number) => (v < low ? "#FF5A1F" : v > high ? "#E0A31A" : "#45C37B");
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-2.5 h-[34px] w-full" aria-hidden>
+      <rect x={0} y={y(high)} width={W} height={y(low) - y(high)} rx={4} fill="#45C37B" opacity={0.12} />
+      <polyline points={g.map((l) => `${x(l.at)},${y(l.value!)}`).join(" ")} fill="none" stroke="#2E2D2C" strokeOpacity={0.25} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      {g.map((l, i) => <circle key={i} cx={x(l.at)} cy={y(l.value!)} r={1.6} fill={color(l.value!)} />)}
+    </svg>
   );
 }

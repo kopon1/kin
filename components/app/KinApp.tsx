@@ -176,11 +176,10 @@ export function KinApp() {
       <div className="min-h-dvh bg-white md:flex md:items-center md:justify-center md:gap-16 md:bg-bg-soft md:py-8 print:bg-white">
         <aside className="no-print hidden max-w-[260px] md:block">
           <Link href="/" className="inline-block"><KinLogo /></Link>
-          <p className="mt-4 font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">Your health, remembered.</p>
+          <p className="mt-4 font-display text-[28px] leading-tight font-semibold tracking-[-0.03em]">Your diabetes, remembered.</p>
           <p className="mt-3 text-[14.5px] text-ink-soft">
-            This is how Kin looks on a phone. Your data stays in this browser. On Chrome with Gemini Nano enabled, replies are generated on your device.
+            This is how Kin looks on a phone. In Chrome, Kin thinks on your device with Gemini Nano.
           </p>
-          <p className="mt-4 text-[12.5px] text-ink-soft">Kin is not medical advice.</p>
         </aside>
         <div className="@container relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:mx-0 md:h-[min(880px,calc(100dvh-64px))] md:w-[393px] md:rounded-[44px] md:shadow-[0_30px_80px_rgba(0,0,0,0.10)] md:ring-1 md:ring-line print:h-auto print:overflow-visible print:shadow-none print:ring-0">
           {body}

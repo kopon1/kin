@@ -246,7 +246,7 @@ export function Bento() {
         <Card className="md:row-span-2" title="Remembers" body="Tell Kin once. It keeps your routines, foods and meds in mind, for good.">
           <RemembersDemo />
         </Card>
-        <Card title="Private" body="Your data lives on your device. No account, no server, no ads.">
+        <Card title="Private" body="Your readings and history live on your device, and Kin thinks there too.">
           <PrivateDemo />
         </Card>
         <Card title="Reminds" body="Nudges at the right moment, and stays quiet once you've logged it.">
@@ -255,10 +255,10 @@ export function Bento() {
         <Card title="Offline" body="No signal? Kin keeps working with Gemini Nano on your device.">
           <OfflineDemo />
         </Card>
-        <Card title="Doctor-ready" body="A clear one-page summary of your last weeks, ready for every visit.">
+        <Card title="Doctor-ready" body="Readings, time in range and missed doses on one page, ready for your next visit.">
           <ReportDemo />
         </Card>
-        <Card className="md:col-span-3" title="Friendly" body="Health tracking that feels less like a chore and more like a friend who checks in.">
+        <Card className="md:col-span-3" title="Friendly" body="Living with diabetes feels less like a chore and more like a friend who checks in.">
           <FriendlyDemo />
         </Card>
       </Reveal>

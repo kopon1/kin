@@ -54,3 +54,9 @@ On desktop, `/app` is a real web app: a sidebar (main nav and shortcuts), a wide
 ## Three demo patients (2026-11-30)
 - Maya (steady, unchanged), Daniel (struggling: ~39% in range, missed evening metformin, two readings over 300, glipizide lows on skipped lunches, doctor visit tomorrow), Rosa (thriving: type 1, mmol/L, 30-day insulin streak, ~97% in range, one handled exercise low). Each one shows a different side of the app: safety cards and doctor prep for Daniel; units, streaks and celebration for Rosa.
 - Code: `lib/demoPatients.ts`; `seedDemo(id)` in `lib/demo.ts`. Loaded from You → Your data, onboarding ("or see Daniel · Rosa"), `/debug`, and `/app/?demo=maya|daniel|rosa` (`?demo=1` still means Maya). The Maya avatar is shown only for Maya; the others get initials.
+
+## Diabetes-first copy, fewer disclaimers (2026-11-30)
+- Removed the "fictional demo patient / data lives only in this browser" banners and the repeated "not medical advice" lines. It now appears once at onboarding, once in Settings and once in the landing footer, which is the usual practice for health apps. Privacy is framed as a feature ("Gemini Nano on your device"), not a warning.
+- Headline is now "Your diabetes, remembered." Home's glucose card shows a 7-day trace over the target band and an estimated A1C (GMI = 3.31 + 0.02392 × mean mg/dL) once there are 14+ readings.
+- "Watch the video" opens a player: YouTube if `NEXT_PUBLIC_DEMO_VIDEO_URL` is set, otherwise the 15 s promo clip (`public/video/kin-promo.mp4`).
+- Sample patients can be switched from the avatar menu. Data is per-origin IndexedDB by design, so `/app/?demo=maya` is how any domain gets the same data.

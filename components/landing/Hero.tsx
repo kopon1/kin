@@ -1,4 +1,5 @@
 "use client";
+import { openVideo } from "./VideoModal";
 import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -14,7 +15,6 @@ import { FlatIcon } from "@/components/art/FlatEmoji";
 
 gsap.registerPlugin(useGSAP);
 
-const VIDEO_URL = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL || "#phones";
 
 function Floaty({ depth = 1, children }: { depth?: number; children: React.ReactNode }) {
   return (
@@ -149,7 +149,7 @@ export function Hero() {
       </div>
 
       <div className="relative mx-auto max-w-[620px] px-6 text-center xl:pt-24">
-        <WordReveal text="Your health, remembered." className="text-hero mx-auto max-w-[560px] text-ink" />
+        <WordReveal text="Your diabetes, remembered." className="text-hero mx-auto max-w-[560px] text-ink" />
         <p className="mx-auto mt-5 max-w-[470px] text-[16px] leading-[1.55] font-medium md:text-[18px] text-[#55534f]">
           Kin is a personal AI assistant for diabetes. It remembers your meds, meals and routines, reminds you at the right moments, and works offline.
         </p>
@@ -157,11 +157,11 @@ export function Hero() {
           <PillLink href="/app/" size="lg" icon={<span className="-ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/15"><FlatIcon name="water" size={18} /></span>}>
             Open Kin
           </PillLink>
-          <PillLink href={VIDEO_URL} size="lg" variant="soft" icon={<Play size={17} fill="currentColor" />}>
+          <PillLink href="#video" onClick={openVideo} size="lg" variant="soft" icon={<Play size={17} fill="currentColor" />}>
             Watch the video
           </PillLink>
         </div>
-        <p className="mt-5 text-[13px] text-ink-soft">Free · no account · your data never leaves your device unless you ask</p>
+        <p className="mt-5 text-[13px] text-ink-soft">Powered by Gemini Nano on your device, and Gemini in the cloud when it helps</p>
       </div>
     </section>
   );

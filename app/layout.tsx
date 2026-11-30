@@ -11,7 +11,7 @@ import { KeyboardFocus } from "@/components/KeyboardFocus";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
 
 export const metadata: Metadata = {
-  title: "Kin: your health, remembered",
+  title: "Kin: your diabetes, remembered",
   description:
     "Kin is a personal AI assistant for diabetes. It remembers your meds, meals and routines, reminds you at the right moments, and works offline.",
   applicationName: "Kin",

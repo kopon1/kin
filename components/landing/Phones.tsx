@@ -249,7 +249,7 @@ export function Phones() {
     <section id="phones" className="scroll-mt-10 border-t border-[#F2F0ED]">
       <div className="mx-auto max-w-[1080px] px-6 py-24 md:py-32">
         <Reveal>
-          <h2 data-reveal className="text-h2 max-w-[700px] text-[#121212]">Log, remember, remind. All in one place.</h2>
+          <h2 data-reveal className="text-h2 max-w-[700px] text-[#121212]">Glucose, meds, meals and visits. All in one place.</h2>
         </Reveal>
         <Reveal className="mt-12 grid items-start gap-8 md:grid-cols-3 md:gap-6" stagger={0.1}>
           {ITEMS.map((it, i) => {

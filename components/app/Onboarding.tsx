@@ -286,7 +286,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {ai.state === "unsupported" && <p className="mt-2 text-[12.5px] text-ink-soft">Not available right now. Chrome needs version 139+, the Prompt API flag and about 22 GB of free disk space. Kin will use the cloud when online and its offline rules otherwise.</p>}
         {ai.state === "error" && <p className="mt-2 text-[12.5px] text-orange-ink">Couldn&apos;t start the model. You can try again in Settings.</p>}
       </div>
-      <p className="text-[12px] text-ink-soft">{NOT_MEDICAL_ADVICE}</p>
     </div>,
   ];
 
