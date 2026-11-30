@@ -55,13 +55,7 @@ function Figure({ id, n, eyebrow, title, children, refs, note, aside }: { id: st
       {aside ? (
         <div className="mt-8 grid items-end gap-8 md:grid-cols-[1fr_300px] md:gap-12">
           <div className="flex justify-center md:justify-start md:pl-6">{children}</div>
-          <motion.div
-            initial={{ opacity: 0, x: 16 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.5 }}
-            className="rounded-[24px] bg-white p-7"
-          >
+          <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", damping: 20, stiffness: 300 }} className="rounded-[24px] bg-white p-7">
             <p className={`font-display text-[56px] leading-none font-semibold tracking-[-0.04em] ${aside.tone === "orange" ? "text-orange-ink" : "text-blue-ink"}`}>{aside.big}</p>
             <p className="mt-3 text-[16px] leading-[1.5] text-ink-body">{aside.text}</p>
           </motion.div>
@@ -164,7 +158,7 @@ function Columns({ items, max = 100, unit = "%", height = 260 }: { items: { labe
   return (
     <div className="flex items-end gap-6 md:gap-10">
       {items.map((it, i) => (
-        <div key={it.label} className="relative flex w-full max-w-[150px] flex-col items-center" onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
+        <div key={it.label} className="relative flex w-[130px] shrink-0 flex-col items-center md:w-[150px]" onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
           {hover === i && <Tip x={50} y={0}>{it.note}</Tip>}
           <p className="mb-2 font-display text-[28px] font-semibold text-[#121212]">
             <CountUp to={it.v} decimals={(String(it.v).split(".")[1] ?? "").length} />{unit}
@@ -180,7 +174,7 @@ function Columns({ items, max = 100, unit = "%", height = 260 }: { items: { labe
               style={{ background: it.color }}
             />
           </div>
-          <p className="mt-3 text-center text-[15px] text-ink-soft">{it.label}</p>
+          <p className="mt-3 text-center text-[15px] whitespace-nowrap text-ink-soft">{it.label}</p>
         </div>
       ))}
     </div>
