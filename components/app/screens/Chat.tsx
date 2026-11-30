@@ -116,7 +116,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     setMood("thinking");
     try {
       const r = await runJob("chat", (up) =>
-        sendMessage(t, { onPhase: (phase) => up({ phase }), onDraft: (draft) => up({ draft }), history }),
+        sendMessage(t, { onPhase: (phase) => up({ phase }), onDraft: (draft) => up({ draft }), onSteps: (partial) => up({ partial }), history }),
       );
       if (!r) return;
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
@@ -403,7 +403,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
                 {draft ? (
                   <span className="whitespace-pre-wrap">{draft}</span>
                 ) : (
-                  <span className="shimmer text-ink-soft">{busy === "extracting" ? "Reading that…" : "Kin is thinking…"}</span>
+                  <WorkingSteps steps={(job?.partial as string[] | undefined) ?? []} startedAt={job?.startedAt ?? 0} />
                 )}
               </div>
             </motion.div>
@@ -677,5 +677,43 @@ function Bubble({ m, onEdit, busy, fresh = true }: { m: Message; onEdit: (m: Mes
         )}
       </div>
     </motion.div>
+  );
+}
+
+/** Live "what Kin is doing" list while a reply is on its way, with a running timer. */
+function WorkingSteps({ steps, startedAt }: { steps: string[]; startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, []);
+  const list = steps.length ? steps : ["Reading your message"];
+  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  return (
+    <div className="min-w-[220px] space-y-1.5 py-0.5" role="status" aria-live="polite">
+      {list.map((st, i) => {
+        const current = i === list.length - 1;
+        return (
+          <motion.p
+            key={st + i}
+            initial={{ opacity: 0, x: -4 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3, ease: [0.19, 1, 0.22, 1] }}
+            className={cn("flex items-center gap-2 text-[14px]", current ? "text-ink" : "text-ink-soft")}
+          >
+            {current ? (
+              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                <span className="absolute h-4 w-4 animate-ping rounded-full bg-blue/30" />
+                <span className="h-2 w-2 rounded-full bg-blue" />
+              </span>
+            ) : (
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green text-white"><Check size={10} strokeWidth={3.5} /></span>
+            )}
+            <span className={cn(current && "shimmer")}>{st}{current ? "…" : ""}</span>
+          </motion.p>
+        );
+      })}
+      {secs >= 3 && <p className="pl-6 text-[11.5px] text-ink-soft tabular-nums">{secs}s{secs >= 12 ? " · still on it" : ""}</p>}
+    </div>
   );
 }

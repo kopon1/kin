@@ -246,6 +246,21 @@ export function regexExtract(text: string, units: Units, meds: Med[], now = Date
       if (!out.glucose.some((g) => g.mgdl === mg)) out.glucose.push({ mgdl: mg, context });
     }
   }
+  // number + meal timing: "142 after breakfast", "fasting 118", "98 before lunch", "165 2h after dinner"
+  if (!out.glucose.length) {
+    const m =
+      t.match(/\b(\d{2,3}(?:[.,]\d)?|\d[.,]\d)\s+(?:\d ?h(?:ours?)?\s+)?(?:after|before|post|pre)[- ]?(?:breakfast|lunch|dinner|eating|a meal|meals?|food|bed|workout|my walk|walk|run)\b/i) ??
+      t.match(/\b(?:fasting|bedtime|before bed|this morning)\s*(?:was|is|:|-)?\s*(\d{2,3}(?:[.,]\d)?)\b/i);
+    const num = m ? parseFloat(m[1].replace(",", ".")) : NaN;
+    if (isFinite(num)) {
+      const unit: Units = num < 35 ? "mmol" : units === "mmol" && num <= 33 ? "mmol" : "mgdl";
+      const mg = unit === "mmol" ? Math.round(num * MMOL) : Math.round(num);
+      if (mg >= 40 && mg <= 600) {
+        const context: GlucoseContext = /fasting|woke|wake|this morning/i.test(lower) ? "fasting" : /after|post/i.test(lower) ? "after_meal" : /before bed|bedtime/i.test(lower) ? "bedtime" : /before|pre/i.test(lower) ? "before_meal" : "random";
+        out.glucose.push({ mgdl: mg, context });
+      }
+    }
+  }
   // bare reading: "I had 142 after lunch", "I'm at 64", "dropped to 58", "woke up at 130"
   if (!out.glucose.length) {
     const bare = t.match(

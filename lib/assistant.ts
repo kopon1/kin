@@ -23,8 +23,14 @@ export interface TurnResult {
 
 export async function sendMessage(
   text: string,
-  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void; history?: Message["history"] } = {},
+  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void; onSteps?: (s: string[]) => void; history?: Message["history"] } = {},
 ): Promise<TurnResult> {
+  // what Kin is doing right now, shown live under the message
+  const steps: string[] = [];
+  const step = (label: string) => {
+    steps.push(label);
+    hooks.onSteps?.([...steps]);
+  };
   const now = Date.now();
   const profile = await getProfile();
   const meds = await db.meds.filter((m) => m.active).toArray();
@@ -33,10 +39,17 @@ export async function sendMessage(
 
   // 1. Regex safety net first (instant), then AI extraction
   hooks.onPhase?.("extracting");
+  step("Reading your message");
   const rx = regexExtract(text, profile?.units ?? "mgdl", meds, now);
   let ex: Extraction = rx;
   const looksLikeEvent = /\d|took|had|ate|drank|walk|slept|feel|forgot|missed|skipped|i (usually|always|prefer|like|love|hate|never)|my /i.test(text);
-  if (looksLikeEvent && text.length > 6) {
+  // Skip the second model pass when the quick parser already caught everything: on-device that pass
+  // can take as long as the reply itself. Keep it for anything that needs understanding (memories,
+  // appointments, new meds, reminders, meals described in words).
+  const caught = rx.glucose.length + rx.medications.length + (rx.waterMl ? 1 : 0) + rx.activity.length > 0;
+  const needsModel = /\b(i (usually|always|prefer|like|love|hate|never|tend)|my (doctor|endo|nurse|wife|husband|partner|daughter|son|mom|dad)|appointment|visit|lab|exam|check-?up|remind|tomorrow|next (week|mon|tue|wed|thu|fri|sat|sun)|prescribed|started|ate|had (a|an|some|the)|for (breakfast|lunch|dinner))\b/i.test(text);
+  if (looksLikeEvent && text.length > 6 && (!caught || needsModel)) {
+    step("Picking out the details");
     const ai = await generateJSON(
       `${EXTRACTION_INSTRUCTIONS}\nNow: ${new Date(now).toLocaleString("en-US", { weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })} (today is ${dayKey(now)}).\nUser's units: ${profile?.units === "mmol" ? "mmol/L" : "mg/dL"}. Their meds: ${meds.map((m) => m.name).join(", ") || "none"}.`,
       `Message: """${text}"""`,
@@ -49,12 +62,17 @@ export async function sendMessage(
 
   // 3. Persist logs + memories
   const chips = await applyExtraction(ex, profile, now);
+  const saved = chips.filter((c) => c.kind !== "remembered").map((c) => c.text.replace(/^Added to (calendar|meds): /, ""));
+  if (saved.length) step(`Saved ${saved.slice(0, 3).join(", ")}`);
+  if (chips.some((c) => c.kind === "remembered")) step("Remembered something new about you");
+  if (safety) step(safety.level === "low" ? "Pulled up the steps for a low" : "Flagged this for your care team");
 
   // 4. Reply
   let replyText = "";
   let source: Source = "local_rules";
   let ms: number | undefined;
   const ctx = await buildContext(text);
+  if (!safety && ctx.memories.length) step(`Recalling ${ctx.memories.length} things I know about you`);
   if (safety) {
     replyText =
       safety.level === "low"
@@ -62,6 +80,7 @@ export async function sendMessage(
         : `This needs your care team now. Please follow the steps on the card. I've logged everything so you can show them.`;
   } else {
     hooks.onPhase?.("thinking");
+    step("Writing your reply");
     try {
       const loggedNote = chips.length
         ? `\n\nYou just saved these from their message (mention briefly, don't repeat numbers unless useful): ${chips.map((c) => `${c.kind}: ${c.text}`).join("; ")}.`
