@@ -96,14 +96,13 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
             </div>
             {profile?.isDemo && (
               <div className="mt-1 border-t border-line px-3 pt-3 pb-2">
-                <p className="text-[12px] font-medium text-ink-soft">Try another sample patient</p>
+                <p className="text-[12px] font-medium text-ink-soft">Sample patients · tap to load a fresh month</p>
                 <div className="mt-2 flex gap-1.5">
                   {DEMOS.map((d) => (
                     <button
                       key={d.id}
                       disabled={switching}
                       onClick={async () => {
-                        if (d.name === profile.name) return;
                         setSwitching(true);
                         await seedDemo(d.id);
                         setSwitching(false);
