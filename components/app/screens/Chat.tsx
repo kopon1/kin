@@ -117,7 +117,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
     setMood("thinking");
     try {
       const r = await runJob("chat", (up) =>
-        sendMessage(t, { onPhase: (phase) => up({ phase }), onDraft: (draft) => up({ draft }), onSteps: (partial) => up({ partial }), history }),
+        sendMessage(t, { onPhase: (phase) => up({ phase }), onDraft: (draft) => up({ draft }), onSteps: (partial) => up({ partial }), onSafety: (safety) => up({ safety }), history }),
       );
       if (!r) return;
       setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
@@ -402,6 +402,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5f2ff]"><KinMark size={17} /></span>
               <div className="max-w-[80%] rounded-[20px] rounded-bl-[6px] bg-bg-soft px-4 py-2.5 text-[15.5px] leading-[1.45]">
                 <WorkingSteps steps={(job?.partial as string[] | undefined) ?? []} startedAt={job?.startedAt ?? 0} draft={draft} />
+                {job?.safety && <SafetyCard alert={job.safety === "low" ? LOW_ALERT : urgentAlert("")} className="mt-2" />}
               </div>
             </motion.div>
           )}
@@ -638,7 +639,7 @@ function Bubble({ m, onEdit, busy, fresh = true }: { m: Message; onEdit: (m: Mes
         {!user && m.safety && <SafetyCard alert={m.safety === "low" ? LOW_ALERT : urgentAlert("")} className="mt-2" />}
         {!editing && (
           <div className={cn("mt-1 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft", user && "flex-row-reverse")}>
-            {!user && m.source && <SourceBadge source={m.source} ms={m.ms} />}
+            {!user && m.source && <SourceBadge source={m.source} ms={m.ms} safety={!!m.safety} />}
             <span>{fmtTime(old ? old.at : m.at)}</span>
             {versions.length > 1 && (
               <span className="flex items-center gap-0.5 rounded-full bg-bg-soft px-1 font-medium">

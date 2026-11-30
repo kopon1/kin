@@ -7,6 +7,8 @@ export interface Job<T = unknown> {
   status: "running" | "done" | "error";
   phase?: string;
   draft?: string;
+  /** safety card to show immediately while the reply is still being written */
+  safety?: "low" | "urgent";
   partial?: unknown;
   result?: T;
   startedAt: number;

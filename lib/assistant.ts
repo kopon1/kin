@@ -24,7 +24,7 @@ export interface TurnResult {
 
 export async function sendMessage(
   text: string,
-  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void; onSteps?: (s: string[]) => void; history?: Message["history"] } = {},
+  hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void; onDraft?: (t: string) => void; onSteps?: (s: string[]) => void; onSafety?: (level: "low" | "urgent") => void; history?: Message["history"] } = {},
 ): Promise<TurnResult> {
   // what Kin is doing right now, shown live under the message
   const steps: string[] = [];
@@ -75,10 +75,37 @@ export async function sendMessage(
   const ctx = await buildContext(text);
   if (!safety && ctx.memories.length) step(`Recalling ${ctx.memories.length} things I know about you`);
   if (safety) {
-    replyText =
+    // the card (fixed first-aid steps) shows at once; Gemini adds a short personal note using memory,
+    // and if it's slow the written-in-advance line is used so help is never held up
+    hooks.onSafety?.(safety.level);
+    const fallback =
       safety.level === "low"
         ? `${profile?.name ? profile.name.split(" ")[0] + ", l" : "L"}et's treat this low now. Follow the steps on the card, and tell me your number again in 15 minutes. I'm right here.`
         : `This needs your care team now. Please follow the steps on the card. I've logged everything so you can show them.`;
+    replyText = fallback;
+    if (safety.level === "low") {
+      step("Writing you a note");
+      try {
+        const res = await withTimeout(
+          generateText({
+            system: KIN_PERSONA,
+            prompt: `CONTEXT:\n${ctx.text}\n\nThey just told you: "${text}". Their glucose is LOW. A card with the standard treatment steps (15 g fast carbs, recheck in 15 minutes) is already on screen. Write 2 short, calm, warm sentences: tell them to follow the card now and send you their number in 15 minutes, and if MEMORIES or recent logs suggest why (for example a skipped meal), mention it gently. No other medical advice, no doses, no lists.`,
+            onChunk: (t) => {
+              hooks.onPhase?.("streaming");
+              hooks.onDraft?.(t);
+            },
+          }),
+          7000,
+        );
+        if (res.text.trim().length > 20) {
+          replyText = res.text;
+          source = res.source;
+          ms = res.ms;
+        }
+      } catch {
+        /* keep the fallback line */
+      }
+    }
   } else {
     hooks.onPhase?.("thinking");
     step("Writing your reply");

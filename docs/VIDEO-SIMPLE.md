@@ -9,19 +9,23 @@ One take per step is fine. Talk while you click, in your own words; the lines be
 
 ## The order
 
-| # | Time | What to click | What to say |
-|---|---|---|---|
-| 1 | 0:00 | Your face, or the landing page | "Living with diabetes means hundreds of small decisions every single day. What did I eat, did I take my metformin, why was my sugar high this afternoon, what do I ask my doctor next week. Most people don't have a family member or a nurse keeping track of all that for them. They carry it alone." |
-| 2 | 0:20 | Stay on the landing page, then click **Open Kin** | "So I built Kin. It's an AI companion that remembers your health for you. Today's AI is finally smart enough to take a lot of that weight off, and Kin pairs it with a memory system, so it actually knows you. It runs on Firebase AI Logic: Gemini Nano right here on my laptop, and Gemini in the cloud when it helps." |
-| 3 | 0:40 | **Home** | "Every morning Kin writes my briefing from what it knows about me. Here's my time in range, my estimated A1C, my readings this week, and the meds I still need to take today." |
-| 4 | 0:55 | **Ask Kin**, type: *"142 after breakfast, took my metformin"* | "I don't fill in forms. I just tell Kin what happened, the way I'd text a friend. You can see it working through the steps, it logs the reading, it ticks off my dose, and then it answers me." (point at the steps, then the Logged chips) |
-| 5 | 1:15 | Click the **photo** button (or paste a photo) → a pill bottle | "If I get a new prescription, I just take a photo of the label. Kin reads the medicine, the dose and how often to take it, and turns it into reminders at the right times. If something on the label is unclear, it asks me instead of guessing." |
-| 6 | 1:35 | Type: *"My A1C lab is next Tuesday at 8am"* → open **Calendar** | "Appointments work the same way. I mention my A1C lab, and it's already on my calendar, with the next visit right at the top." |
-| 7 | 1:50 | **New chat** → *"What usually spikes my sugar?"* → then open **What Kin remembers** | "Even in a brand-new chat, it remembers what I told it weeks ago. Rice and white bread push my afternoon numbers up. And here's everything Kin has learned about me, which I can edit any time." |
-| 8 | 2:10 | Type: *"I'm at 64 and shaky"* | "And on the days that are scary, like a low, Kin doesn't just chat. It walks me through exactly what to do, step by step." |
-| 9 | 2:25 | **Calendar → Dr. Okafor → Prep with Kin → Doctor summary → Regenerate** | "Before a visit, Kin prepares my questions and writes a one-page summary for my doctor: my readings, my time in range, missed doses and symptoms. So those fifteen minutes actually count." |
-| 10 | 2:40 | Turn **Wi-Fi off**, send *"took my evening metformin"* | "Because Gemini Nano runs on my device, Kin keeps working even with no signal." |
-| 11 | 2:47 | **Home → Kin's world**, or Kin waving | "Kin. Your diabetes, remembered." |
+About 260 words, so roughly 2:00 to 2:20 at a relaxed pace, which leaves room for pauses. **If you're still long, cut the steps marked ✂️ first.**
+
+| # | What to click | What to say |
+|---|---|---|
+| 1 | Your face, or the landing page | "Living with diabetes means hundreds of small decisions every day. What did I eat, did I take my metformin, why was my sugar high. Most people don't have a family member or a nurse tracking that for them. They carry it alone." |
+| 2 | Landing page → **Open Kin** | "So I built Kin, an AI companion that remembers your health for you. It pairs today's AI with a memory system, so it actually knows you. It runs on Firebase AI Logic: Gemini Nano on my laptop, and Gemini in the cloud when it helps." |
+| 3 | **Home** | "Every morning Kin writes my briefing. My time in range, my estimated A1C, and the meds still left today." |
+| 4 | **Ask Kin** → *"142 after breakfast, took my metformin"* | "I don't fill in forms. I just tell Kin, like texting a friend. It logs the reading and ticks off my dose." |
+| 5 | Photo button → drag in `5-prescription-handwritten.png` | "New prescription? I snap a photo. Kin reads each medicine and its directions and sets up my reminders. It even noticed metformin is already on my list." |
+| 6 ✂️ | *"My A1C lab is next Tuesday at 8am"* → **Calendar** | "Appointments too. It's already on my calendar." |
+| 7 | **New chat** → *"What usually spikes my sugar?"* | "Even in a new chat, it remembers what I told it weeks ago: rice and white bread push my numbers up." |
+| 8 | *"I'm at 64 and shaky"* | "And when I go low, Kin shows me exactly what to do, right away." |
+| 9 | **Calendar → Dr. Okafor → Prep with Kin → Doctor summary → Regenerate** | "Before a visit, it writes a one-page summary for my doctor, so those fifteen minutes actually count." |
+| 10 ✂️ | Wi-Fi off → *"took my evening metformin"* | "And with Gemini Nano on my device, it keeps working offline." |
+| 11 | **Home → Kin's world** | "Kin. Your diabetes, remembered." |
+
+**Tips for time:** record each step as its own clip and let me trim the pauses. Don't wait on screen for slow replies: keep talking, or cut the wait. Typing can be sped up in the edit.
 
 ## Optional 10-second extra (only if you're under time)
 Avatar (top right) → **Rosa**. "It works in mmol/L too. Here's someone on insulin, thirty days without a missed dose."

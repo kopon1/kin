@@ -1,10 +1,10 @@
-import { Cloud, Cpu, Sparkles, WifiOff } from "lucide-react";
+import { Cloud, Cpu, ShieldCheck, Sparkles, WifiOff } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export type Source = "on_device" | "in_cloud" | "local_rules";
 
-export function SourceBadge({ source, ms, className }: { source: Source; ms?: number; className?: string }) {
-  const map = {
+export function SourceBadge({ source, ms, className, safety }: { source: Source; ms?: number; className?: string; safety?: boolean }) {
+  const map = safety && source === "local_rules" ? { label: "Safety plan", icon: <ShieldCheck size={12} strokeWidth={2.4} />, cls: "bg-[#fff6e0] text-orange-ink" } : {
     on_device: { label: "On-device", icon: <Cpu size={12} strokeWidth={2.4} />, cls: "bg-[#e6f6ec] text-green-ink" },
     in_cloud: { label: "Cloud", icon: <Cloud size={12} strokeWidth={2.4} />, cls: "bg-[#e5f2ff] text-blue-ink" },
     local_rules: { label: "Offline rules", icon: <WifiOff size={12} strokeWidth={2.4} />, cls: "bg-btn-soft text-ink-soft" },
