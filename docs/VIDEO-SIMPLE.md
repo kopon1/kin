@@ -5,7 +5,7 @@ One take per step is fine. Talk while you click, in your own words; the lines be
 ## Before you hit record
 1. Open Chrome and go to **kin.kopontech.com/app/?demo=maya**. It loads a fresh month of Maya's data.
 2. Check **You → On-device AI** says Ready. Close other tabs, hide the bookmarks bar, and turn notifications off.
-3. Window at 1440×900 or bigger. Have a pill bottle (or `video/build/test/label.png`) ready for step 5.
+3. Window at 1440×900 or bigger. For step 5, open `video/demo-labels/1-empagliflozin-clear.png` on your phone or print it, or use a real pill bottle. To show Kin asking when unclear, try `2-glipizide-smudged.png` (the dose is smudged).
 
 ## The order
 
