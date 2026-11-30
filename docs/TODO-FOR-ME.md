@@ -30,3 +30,6 @@ In priority order.
 | Hosted app (strongly encouraged) | ✅ https://kin-health-companion.web.app |
 | Free of charge, in English | ✅ |
 | Select a platform on the form | Web (Chrome) |
+
+## Gemini quota (2026-11-30)
+- The Firebase project is on the Gemini **free tier: 15 requests a minute** for flash-lite. A busy demo hits that (429 errors). Kin now pauses the cloud after a 429 and uses Gemini Nano or its rules instead, but for a smooth recording turn on billing: Firebase console → kin-health-companion → Upgrade to Blaze, then AI Logic → Gemini Developer API → paid tier. A demo costs cents.

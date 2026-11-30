@@ -15,7 +15,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Field, Input } from "@/components/ui/Field";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { SourceBadge } from "@/components/ui/SourceBadge";
-import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
+import { DemoAvatar, hasDemoFace, InitialAvatar } from "@/components/art/Avatar";
 import { startTour } from "../Tour";
 import { ScreenHeader } from "../ScreenHeader";
 import { Sheet } from "../Sheet";
@@ -77,7 +77,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
       <ScreenHeader title="You" />
       <div className="space-y-5 px-4">
         <button onClick={() => setEditProfile(true)} className="press flex w-full items-center gap-4 rounded-[28px] bg-bg-soft p-4 text-left">
-          {profile.isDemo && profile.name === "Maya" ? <MayaAvatar size={56} /> : <InitialAvatar name={profile.name} size={56} />}
+          {profile.isDemo && hasDemoFace(profile.name) ? <DemoAvatar name={profile.name} size={56} /> : <InitialAvatar name={profile.name} size={56} />}
           <div className="flex-1">
             <p className="font-display text-[20px] font-semibold">{profile.name}</p>
             <p className="text-[13px] text-ink-soft">

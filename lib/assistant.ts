@@ -7,7 +7,8 @@ import {
 } from "./extract";
 import { applyExtraction, markMemoriesUsed, upsertMemory } from "./memory";
 import { buildContext, KIN_PERSONA } from "./context";
-import { generateText, generateJSON, NoAIError } from "./ai";
+import { generateText, generateJSON, analyzeImage, NoAIError } from "./ai";
+import { normalizeVision, visionPrompt, visionToExtraction } from "./vision";
 import { getActiveThread } from "./chat";
 import { ruleReply, ruleBriefing } from "./rules";
 import { adherence, glucoseStatsFrom } from "./stats";
@@ -85,6 +86,38 @@ export async function sendMessage(
     }
   }
   const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level, thread };
+  reply.id = await db.messages.add(reply);
+  return { reply, chips, safety };
+}
+
+/** A photo sent in chat: Gemini reads it, Kin saves what's clearly there and asks about anything unclear. */
+export async function sendPhoto(image: { data: string; mimeType: string; thumb: string }, caption = "", hooks: { onPhase?: (p: "extracting" | "thinking" | "streaming") => void } = {}): Promise<TurnResult> {
+  const now = Date.now();
+  const profile = await getProfile();
+  const thread = await getActiveThread();
+  await db.messages.add({ role: "user", text: caption, image: image.thumb, at: now, thread });
+  hooks.onPhase?.("thinking");
+  let replyText: string;
+  let source: Source = "local_rules";
+  let chips: Chip[] = [];
+  let safety: SafetyAlert | null = null;
+  try {
+    const r = await analyzeImage(visionPrompt(caption), { data: image.data, mimeType: image.mimeType });
+    if (!r) throw new NoAIError();
+    source = r.source;
+    const v = normalizeVision(r.data as never);
+    const ex = visionToExtraction(v, profile?.units ?? "mgdl");
+    // the caption can carry its own facts too ("took this one this morning")
+    if (caption.trim()) ex.medications = regexExtract(caption, profile?.units ?? "mgdl", await db.meds.filter((m) => m.active).toArray(), now).medications;
+    safety = assessSafety(caption, ex.glucose.map((g) => g.mgdl));
+    chips = await applyExtraction(ex, profile, now);
+    replyText = [v.summary, v.question ?? (chips.length ? "Saved it for you." : "I didn't spot anything to log. What would you like me to do with it?")].filter(Boolean).join(" ");
+    if (safety) replyText += safety.level === "low" ? " That reading is low: follow the steps on the card." : " That reading needs your care team: follow the steps on the card.";
+  } catch (e) {
+    if (!(e instanceof NoAIError)) console.warn("[kin] photo failed", e);
+    replyText = navigator.onLine ? "I couldn't read that photo. Try a closer shot in good light, or just tell me what it says." : "I need a connection, or Gemini Nano on this device, to read photos. Tell me what it says and I'll log it.";
+  }
+  const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, chips, safety: safety?.level, thread };
   reply.id = await db.messages.add(reply);
   return { reply, chips, safety };
 }

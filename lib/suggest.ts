@@ -4,7 +4,8 @@
  *    has learned; cached per part of day so it doesn't call the model on every visit.
  */
 import { db, getSettings, patchSettings } from "./db";
-import { generateText } from "./ai";
+import { cloudPaused, generateText } from "./ai";
+let lastAiSuggest = 0;
 import { doseSlotsFor } from "./stats";
 import { DAY, dayKey, partOfDay, startOfDay, fmtDay } from "./time";
 
@@ -43,6 +44,9 @@ export async function aiSuggestions(context: string, lastExchange: string): Prom
   const s = await getSettings();
   const key = `${dayKey()}|${lastExchange.length}|${lastExchange.slice(-60)}`;
   if (s.suggest?.key === key && s.suggest.items.length) return s.suggest.items.filter((i) => !/\d/.test(i));
+  // suggestions are nice-to-have: never spend quota on them more than once a minute, or while the cloud is paused
+  if (cloudPaused() || Date.now() - lastAiSuggest < 60_000) return null;
+  lastAiSuggest = Date.now();
   try {
     const res = await generateText({
       system:

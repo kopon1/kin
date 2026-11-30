@@ -1,38 +1,48 @@
 import { useId } from "react";
 
-/** Original avatar for the fictional demo patient "Maya": soft 3D shading, drawn in SVG (no third-party art). */
-export function MayaAvatar({ size = 44 }: { size?: number }) {
+type Look = { bg: [string, string]; skin: [string, string, string]; neck: [string, string]; ear: string; shade: string; nose: string; hair: [string, string]; hairFront: [string, string, string]; shirt: [string, string]; collar: string; long: boolean; bun?: boolean; stubble?: boolean; earrings: boolean };
+const LOOKS: Record<string, Look> = {
+  Maya: { bg: ["#FFE7A8", "#FFC85C"], skin: ["#E0A57C", "#C88A60", "#A86E48"], neck: ["#9C6440", "#BC7F57"], ear: "#B97A52", shade: "#9C6440", nose: "#A0633F", hair: ["#4A3226", "#24170F"], hairFront: ["#5C3E2E", "#3A271C", "#24170F"], shirt: ["#7CC2FF", "#3D97F0"], collar: "#2E86E0", long: true, earrings: true },
+  Daniel: { bg: ["#FFD3C2", "#FF9F7A"], skin: ["#F2C4A0", "#DDA57F", "#C08660"], neck: ["#B9805C", "#D39B75"], ear: "#D29872", shade: "#B9805C", nose: "#B77650", hair: ["#3A3A3A", "#1C1C1C"], hairFront: ["#4A4A4A", "#2C2C2C", "#1A1A1A"], shirt: ["#6E7F8F", "#46566A"], collar: "#3A4858", long: false, stubble: true, earrings: false },
+  Rosa: { bg: ["#C9F0D7", "#7FD6A1"], skin: ["#B07A52", "#956240", "#7A4D30"], neck: ["#6E4528", "#8C5A38"], ear: "#8A5A3A", shade: "#6E4528", nose: "#6E4126", hair: ["#2A1A12", "#120A06"], hairFront: ["#33201A", "#22140D", "#120A06"], shirt: ["#FF9A6B", "#FF6A33"], collar: "#E0552A", long: false, bun: true, earrings: true },
+};
+export const hasDemoFace = (name?: string) => !!name && name in LOOKS;
+export const MayaAvatar = ({ size = 44 }: { size?: number }) => <DemoAvatar name="Maya" size={size} />;
+
+/** Original avatars for the sample patients: soft 3D shading, drawn in SVG (no third-party art). */
+export function DemoAvatar({ name, size = 44 }: { name: string; size?: number }) {
+  const L = LOOKS[name] ?? LOOKS.Maya;
   const u = useId().replace(/:/g, "");
   const id = (n: string) => `${u}-${n}`;
   const url = (n: string) => `url(#${id(n)})`;
   return (
-    <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label="Maya, demo patient">
+    <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label={name}>
       <defs>
         <radialGradient id={id("bg")} cx="35%" cy="30%" r="80%">
-          <stop offset="0" stopColor="#FFE7A8" />
-          <stop offset="1" stopColor="#FFC85C" />
+          <stop offset="0" stopColor={L.bg[0]} />
+          <stop offset="1" stopColor={L.bg[1]} />
         </radialGradient>
         <radialGradient id={id("skin")} cx="40%" cy="35%" r="70%">
-          <stop offset="0" stopColor="#E0A57C" />
-          <stop offset="0.65" stopColor="#C88A60" />
-          <stop offset="1" stopColor="#A86E48" />
+          <stop offset="0" stopColor={L.skin[0]} />
+          <stop offset="0.65" stopColor={L.skin[1]} />
+          <stop offset="1" stopColor={L.skin[2]} />
         </radialGradient>
         <linearGradient id={id("neck")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9C6440" />
-          <stop offset="1" stopColor="#BC7F57" />
+          <stop offset="0" stopColor={L.neck[0]} />
+          <stop offset="1" stopColor={L.neck[1]} />
         </linearGradient>
         <linearGradient id={id("hair")} x1="0.2" y1="0" x2="0.8" y2="1">
-          <stop offset="0" stopColor="#4A3226" />
-          <stop offset="1" stopColor="#24170F" />
+          <stop offset="0" stopColor={L.hair[0]} />
+          <stop offset="1" stopColor={L.hair[1]} />
         </linearGradient>
         <linearGradient id={id("hairFront")} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5C3E2E" />
-          <stop offset="0.6" stopColor="#3A271C" />
-          <stop offset="1" stopColor="#24170F" />
+          <stop offset="0" stopColor={L.hairFront[0]} />
+          <stop offset="0.6" stopColor={L.hairFront[1]} />
+          <stop offset="1" stopColor={L.hairFront[2]} />
         </linearGradient>
         <linearGradient id={id("shirt")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7CC2FF" />
-          <stop offset="1" stopColor="#3D97F0" />
+          <stop offset="0" stopColor={L.shirt[0]} />
+          <stop offset="1" stopColor={L.shirt[1]} />
         </linearGradient>
         <radialGradient id={id("iris")} cx="40%" cy="35%" r="70%">
           <stop offset="0" stopColor="#7A4A2A" />
@@ -49,30 +59,38 @@ export function MayaAvatar({ size = 44 }: { size?: number }) {
         <circle cx={60} cy={60} r={60} fill={url("bg")} />
 
         {/* hair, back layer */}
-        <path d="M30 60 C26 34 40 20 60 20 C82 20 95 34 90 62 C89 76 92 88 96 100 L24 100 C28 88 31 76 30 60 Z" fill={url("hair")} />
+        {L.long && <path d="M30 60 C26 34 40 20 60 20 C82 20 95 34 90 62 C89 76 92 88 96 100 L24 100 C28 88 31 76 30 60 Z" fill={url("hair")} />}
+        {L.bun && <circle cx={60} cy={18} r={12} fill={url("hair")} />}
 
         {/* shoulders and shirt */}
         <path d="M14 124 C14 104 30 94 60 94 C90 94 106 104 106 124 Z" fill={url("shirt")} />
-        <path d="M46 95 C50 103 70 103 74 95 C70 98 50 98 46 95 Z" fill="#2E86E0" opacity={0.6} />
+        <path d="M46 95 C50 103 70 103 74 95 C70 98 50 98 46 95 Z" fill={L.collar} opacity={0.6} />
 
         {/* neck */}
         <path d="M50 76 L70 76 L70 92 C66 99 54 99 50 92 Z" fill={url("neck")} />
-        <path d="M50 84 C55 88 65 88 70 84 L70 80 L50 80 Z" fill="#8A5636" opacity={0.35} />
+        <path d="M50 84 C55 88 65 88 70 84 L70 80 L50 80 Z" fill={L.shade} opacity={0.35} />
 
         {/* ears + earrings */}
-        <ellipse cx={37} cy={62} rx={5} ry={7} fill="#B97A52" />
-        <ellipse cx={83} cy={62} rx={5} ry={7} fill="#B97A52" />
-        <circle cx={37} cy={71} r={2.2} fill="#F7C948" />
-        <circle cx={83} cy={71} r={2.2} fill="#F7C948" />
-        <circle cx={36.4} cy={70.4} r={0.8} fill="#FFF3C4" />
+        <ellipse cx={37} cy={62} rx={5} ry={7} fill={L.ear} />
+        <ellipse cx={83} cy={62} rx={5} ry={7} fill={L.ear} />
+        {L.earrings && <>
+          <circle cx={37} cy={71} r={2.2} fill="#F7C948" />
+          <circle cx={83} cy={71} r={2.2} fill="#F7C948" />
+          <circle cx={36.4} cy={70.4} r={0.8} fill="#FFF3C4" />
+        </>}
 
         {/* face */}
         <path d="M38 56 C38 40 47 32 60 32 C73 32 82 40 82 56 C82 72 74 86 60 86 C46 86 38 72 38 56 Z" fill={url("skin")} />
         {/* jaw shade */}
-        <path d="M40 66 C44 80 52 86 60 86 C68 86 76 80 80 66 C76 78 68 83 60 83 C52 83 44 78 40 66 Z" fill="#9C6440" opacity={0.25} />
+        <path d="M40 66 C44 80 52 86 60 86 C68 86 76 80 80 66 C76 78 68 83 60 83 C52 83 44 78 40 66 Z" fill={L.shade} opacity={0.25} />
+        {L.stubble && <path d="M42 68 C46 82 53 87 60 87 C67 87 74 82 78 68 C74 74 68 78 60 78 C52 78 46 74 42 68 Z" fill="#2A2A2A" opacity={0.18} />}
 
         {/* hair, front: side-swept fringe */}
-        <path d="M35 60 C31 36 45 22 62 23 C79 24 89 37 85 58 C84 48 80 41 74 36 C66 42 54 50 37 60 C36 60 35.5 60 35 60 Z" fill={url("hairFront")} />
+        {L.long ? (
+          <path d="M35 60 C31 36 45 22 62 23 C79 24 89 37 85 58 C84 48 80 41 74 36 C66 42 54 50 37 60 C36 60 35.5 60 35 60 Z" fill={url("hairFront")} />
+        ) : (
+          <path d="M36 54 C34 34 46 24 61 24 C76 24 87 33 84 54 C82 46 78 41 72 39 C64 41 52 41 44 39 C40 42 37 47 36 54 Z" fill={url("hairFront")} />
+        )}
         <path d="M72 26 C68 31 66 34 64 38" stroke="#24170F" strokeWidth={1.4} strokeLinecap="round" fill="none" opacity={0.6} />
         <path d="M44 33 C52 27 62 26 70 28" stroke="#8A6148" strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.55} />
         <path d="M41 44 C47 40 53 38 58 37" stroke="#8A6148" strokeWidth={1.4} strokeLinecap="round" fill="none" opacity={0.4} />
@@ -95,7 +113,7 @@ export function MayaAvatar({ size = 44 }: { size?: number }) {
         ))}
 
         {/* nose */}
-        <path d="M61 61 C61.6 64 62.4 66.4 62.8 67.8" stroke="#A0633F" strokeWidth={1.4} strokeLinecap="round" fill="none" opacity={0.55} />
+        <path d="M61 61 C61.6 64 62.4 66.4 62.8 67.8" stroke={L.nose} strokeWidth={1.4} strokeLinecap="round" fill="none" opacity={0.55} />
         <path d="M57.2 68.6 C58.8 69.8 61.2 69.8 62.8 68.6" stroke="#8E5434" strokeWidth={1.5} strokeLinecap="round" fill="none" opacity={0.8} />
 
         {/* cheeks */}

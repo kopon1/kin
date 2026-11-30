@@ -225,6 +225,9 @@ async function seedMaya() {
  *  forward by whole days (so the data always ends today) and drop anything that lands in the future.
  *  Shifting, not reseeding, keeps whatever the person added to the demo. */
 export async function rollDemoForward() {
+  // never run while a sample patient is being written: the half-written settings made this guess
+  // a seed day ~2 weeks back and push (then delete) half of the history
+  if (seeding) return;
   // self-repair: a chat start in the future hides every new message (bug in the first roll-forward)
   const st = await db.settings.get("app");
   const nowT = Date.now();
@@ -233,7 +236,11 @@ export async function rollDemoForward() {
   const profile = await db.profile.get("me");
   if (!profile?.isDemo) return;
   const settings = await db.settings.get("app");
-  const seedDay = settings?.demoDay ?? dayKey(profile.createdAt + 15 * DAY);
+  if (!settings?.demoDay) {
+    await patchSettings({ demoDay: dayKey() });
+    return;
+  }
+  const seedDay = settings.demoDay;
   const today = dayKey();
   if (seedDay >= today) return;
   const [y, m, d] = seedDay.split("-").map(Number);

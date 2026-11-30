@@ -2,7 +2,7 @@
  * (multimodal through Firebase AI Logic). Nothing is saved until you confirm each item. */
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, Camera, Check, Droplet, ImageUp, Pill, RotateCcw, Utensils } from "lucide-react";
+import { CalendarPlus, Camera, Check, Droplet, GlassWater, ImageUp, Pill, RotateCcw, Utensils } from "lucide-react";
 import { analyzeImage } from "@/lib/ai";
 import { getProfile } from "@/lib/db";
 import { emptyExtraction, type Extraction } from "@/lib/extract";
@@ -12,61 +12,12 @@ import { runJob, useJob } from "@/lib/jobs";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { toMgdl } from "@/lib/units";
 import type { Source } from "@/lib/types";
+import { apptKind, normalizeVision, toJpeg, visionPrompt, type VisionResult } from "@/lib/vision";
 import { Sheet } from "./Sheet";
 import { SourceBadge } from "@/components/ui/SourceBadge";
 import { cn } from "@/lib/cn";
 
-interface ScanResult {
-  kind: string;
-  summary: string;
-  meds: { name: string; dose: string; times: string[]; with_food?: boolean }[];
-  glucose: { value: number; unit: string } | null;
-  meal: { description: string; carbs_g?: number } | null;
-  appointment: { title: string; date: string; time: string } | null;
-}
-
-const PROMPT = `You help a person with diabetes log things from a photo. Look at the image and answer with JSON only:
-{"kind": "prescription" | "medicine" | "glucose_meter" | "meal" | "appointment" | "other",
- "summary": one short sentence saying what the photo shows, e.g. "A prescription label for Atorvastatin 20 mg, once daily at bedtime." Never say you logged, saved or added anything: the person confirms that,
- "meds": [{"name": "Metformin", "dose": "500 mg", "times": ["08:00","20:00"], "with_food": true}],
- "glucose": {"value": 142, "unit": "mg/dL"} or null,
- "meal": {"description": "Oatmeal with berries", "carbs_g": 45} or null,
- "appointment": {"title": "Dentist · Dr. Jake", "date": "YYYY-MM-DD", "time": "HH:MM"} or null}
-Rules: only include what is clearly visible. For prescriptions and medicine labels: "name" is only the drug name (e.g. "Atorvastatin", no strength or form), "dose" is the strength as printed (e.g. "20 mg"), and turn the directions into 24h times ("twice daily" = 08:00 and 20:00, "once daily" = 08:00, "at bedtime" = 21:00). Never invent or change a dose. For a meter, read the big number on the screen. For a meal, a short description and a rough carbohydrate estimate in grams. Use empty arrays and nulls when something isn't there. Today is ${new Date().toDateString()}.`;
-
-/** "ATORVASTATIN 20 MG TABLET" + "1 tablet" → name "Atorvastatin", dose "20 mg" */
-function cleanMed(m: ScanResult["meds"][number]) {
-  const raw = String(m.name ?? "");
-  const strength = raw.match(/\d+(?:\.\d+)?\s?(?:mg|mcg|g|ml|units?|iu)\b/i)?.[0];
-  const name = raw
-    .replace(/\d+(?:\.\d+)?\s?(?:mg|mcg|g|ml|units?|iu)\b/gi, "")
-    .replace(/\b(tablets?|tabs?|capsules?|caps?|oral|solution|er|xr|sr|hcl|extended[- ]release)\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-    .replace(/\b[a-z]/g, (c) => c.toUpperCase());
-  const dose = /\d\s?(mg|mcg|g|ml|unit|iu)/i.test(m.dose ?? "") ? m.dose : strength?.replace(/\s?(mg|mcg|g|ml)/i, " $1").toLowerCase() ?? m.dose ?? "";
-  return { ...m, name: name || raw, dose };
-}
-
-/** Downscale to keep the request small and fast. */
-async function toJpeg(file: File): Promise<{ data: string; mimeType: string; url: string }> {
-  const url = URL.createObjectURL(file);
-  const img = await new Promise<HTMLImageElement>((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = rej;
-    i.src = url;
-  });
-  const max = 1280;
-  const k = Math.min(1, max / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * k);
-  c.height = Math.round(img.height * k);
-  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  const data = c.toDataURL("image/jpeg", 0.85).split(",")[1];
-  return { data, mimeType: "image/jpeg", url };
-}
+type ScanResult = VisionResult;
 
 export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -85,11 +36,11 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
     setPreview(img.url);
     try {
       await runJob("scan", async () => {
-        const r = await analyzeImage(PROMPT, { data: img.data, mimeType: img.mimeType });
+        const r = await analyzeImage(visionPrompt(), { data: img.data, mimeType: img.mimeType });
         if (!r) throw new Error("no model");
         const d = r.data as Partial<ScanResult>;
         return {
-          result: { kind: d.kind ?? "other", summary: d.summary ?? "", meds: d.meds ?? [], glucose: d.glucose ?? null, meal: d.meal ?? null, appointment: d.appointment ?? null },
+          result: normalizeVision(d),
           source: r.source,
         };
       });
@@ -115,7 +66,7 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const r = result?.result;
   const items: { key: string; icon: React.ReactNode; tone: string; title: string; sub: string; action: string; run: () => void }[] = [];
   if (r) {
-    r.meds.map(cleanMed).forEach((m, i) => {
+    r.meds.forEach((m, i) => {
       const times = (m.times?.length ? m.times : ["08:00"]).map((t) => t.padStart(5, "0"));
       items.push({
         key: `med${i}`, icon: <Pill size={17} />, tone: "bg-orange",
@@ -137,6 +88,11 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
         key: "meal", icon: <Utensils size={17} />, tone: "bg-green", title: r.meal.description, sub: r.meal.carbs_g ? `About ${Math.round(r.meal.carbs_g)} g carbs (estimate)` : "Meal", action: "Log meal",
         run: () => confirm("meal", { meals: [{ description: r.meal!.description + (r.meal!.carbs_g ? ` (~${Math.round(r.meal!.carbs_g)} g carbs)` : "") }] }, "Meal logged"),
       });
+    if (r.water_ml)
+      items.push({
+        key: "water", icon: <GlassWater size={17} />, tone: "bg-blue", title: `Water ${r.water_ml} ml`, sub: "Counts toward today's goal", action: "Log water",
+        run: () => confirm("water", { waterMl: r.water_ml! }, `${r.water_ml} ml logged`),
+      });
     if (r.appointment?.date) {
       const [y, mo, d] = r.appointment.date.split("-").map(Number);
       const [h, mi] = (r.appointment.time || "09:00").split(":").map(Number);
@@ -144,7 +100,7 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
       if (isFinite(at))
         items.push({
           key: "appt", icon: <CalendarPlus size={17} />, tone: "bg-purple-ink", title: r.appointment.title, sub: `${fmtDay(at)} · ${fmtTime(at)}`, action: "Add to calendar",
-          run: () => confirm("appt", { appointments: [{ title: r.appointment!.title, at, kind: /dent/i.test(r.appointment!.title) ? "dental" : /eye/i.test(r.appointment!.title) ? "eye" : /lab|blood/i.test(r.appointment!.title) ? "lab" : "doctor" }] }, "Added to calendar"),
+          run: () => confirm("appt", { appointments: [{ title: r.appointment!.title, at, kind: apptKind(r.appointment!.title) }] }, "Added to calendar"),
         });
     }
   }
@@ -195,7 +151,10 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
           {r && (
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <p className="text-[15.5px] leading-snug">{r.summary || "Here's what Kin found."}</p>
+                <div>
+                  <p className="text-[15.5px] leading-snug">{r.summary || "Here's what Kin found."}</p>
+                  {r.question && <p className="mt-2 rounded-[14px] bg-[#fff6e0] px-3 py-2 text-[14px]">{r.question} <span className="text-ink-soft">Tell Kin in chat, or retake a clearer photo.</span></p>}
+                </div>
                 {result && <SourceBadge source={result.source} />}
               </div>
               <AnimatePresence initial>

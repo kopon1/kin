@@ -3,7 +3,7 @@ import type { Chip, LogEntry, Memory, MemoryCategory, Profile } from "./types";
 import type { Extraction } from "./extract";
 import { similarity, tokens } from "./extract";
 import { fmtGlucose } from "./units";
-import { DAY, fmtDay, fmtTime } from "./time";
+import { DAY, dayKey, fmtDay, fmtTime } from "./time";
 
 /** Add a memory, or update an overlapping one instead of duplicating it. */
 export async function upsertMemory(text: string, category: MemoryCategory, source: Memory["source"] = "chat") {
@@ -76,6 +76,14 @@ export async function applyExtraction(ex: Extraction, profile: Profile | undefin
     chips.push({ kind: "logged", text: `Sleep ${ex.sleepHours} h` });
   }
   if (ex.mood) logs.push({ type: "mood", at: now, value: ex.mood, source: "chat" });
+  if (ex.mood || ex.sleepHours) {
+    const date = dayKey(now);
+    const cur = await db.checkins.where("date").equals(date).first();
+    const ck = { mood: ex.mood ?? cur?.mood ?? 3, energy: cur?.energy ?? 3, stress: cur?.stress ?? 3, sleepHours: ex.sleepHours ?? cur?.sleepHours ?? 7 };
+    if (cur?.id) await db.checkins.update(cur.id, ck);
+    else await db.checkins.add({ date, ...ck, journal: ex.symptoms.length ? `Felt ${ex.symptoms.join(", ")}.` : "", at: now });
+    chips.push({ kind: "logged", text: `Today's check-in${ex.mood ? `: mood ${ex.mood}/5` : ""}` });
+  }
   if (logs.length) await db.logs.bulkAdd(logs);
   // appointments go on the calendar (skip one that's already there within an hour)
   for (const a of ex.appointments ?? []) {

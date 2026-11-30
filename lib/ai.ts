@@ -302,6 +302,17 @@ export function noDashes(t: string) {
     .replace(/\n{3,}/g, "\n\n"); // Nano often emits several blank lines between paragraphs
 }
 
+/** After a 429 (free-tier quota), skip the cloud until it resets and use on-device or rules instead. */
+let cloudPausedUntil = 0;
+export const cloudPaused = () => Date.now() < cloudPausedUntil;
+export function noteCloudError(e: unknown) {
+  const msg = String((e as Error)?.message ?? e);
+  if (/\b429\b|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(msg)) {
+    const sec = Number(msg.match(/retry in ([\d.]+)s/i)?.[1] ?? 20);
+    cloudPausedUntil = Date.now() + Math.min(60, Math.max(5, sec)) * 1000;
+  }
+}
+
 export async function generateText(opts: {
   system: string;
   prompt: string;
@@ -338,12 +349,14 @@ export async function generateText(opts: {
 
   if (firebaseConfigured) {
     const deviceOk = dev === "available" && kind !== "deep";
-    const first: AIMode | null = online ? mode : deviceOk ? "device" : null;
+    const first: AIMode | null = online && !(cloudPaused() && deviceOk) ? mode : deviceOk ? "device" : null;
+    if (first && first !== "device" && cloudPaused() && !deviceOk && kind !== "deep") throw new NoAIError("Cloud quota pause");
     if (first) {
       try {
         const r = await stream(first);
         if (r) return r;
       } catch (e) {
+        noteCloudError(e);
         console.warn("[kin] Firebase AI Logic call failed", e);
       }
       // Cloud failed or timed out: retry on-device through the same SDK
@@ -386,6 +399,7 @@ export async function generateJSON(system: string, prompt: string, timeoutMs = 9
           };
         }
       } catch (e) {
+        noteCloudError(e);
         console.warn("[kin] firebase extract failed", e);
       }
     }

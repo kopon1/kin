@@ -75,6 +75,8 @@ export interface Message {
   id?: number;
   role: "user" | "kin";
   text: string;
+  /** small JPEG data URL for a photo the person sent */
+  image?: string;
   at: number;
   source?: Source;
   ms?: number;

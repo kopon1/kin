@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, History, ImagePlus, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { runJob, useJob } from "@/lib/jobs";
-import { sendMessage, maybeProactive } from "@/lib/assistant";
+import { sendMessage, sendPhoto, maybeProactive } from "@/lib/assistant";
+import { toJpeg } from "@/lib/vision";
 import { aiAvailability, noDashes } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";
 import type { Message } from "@/lib/types";
@@ -99,6 +100,28 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
       kinReact("oops");
     } finally {
       inputRef.current?.focus();
+    }
+  };
+
+  const photoRef = useRef<HTMLInputElement>(null);
+  const sendPhotoFile = async (f?: File | null) => {
+    if (!f || busy) return;
+    const caption = text.trim();
+    setText("");
+    setMood("thinking");
+    try {
+      const img = await toJpeg(f);
+      const r = await runJob("chat", (up) => sendPhoto(img, caption, { onPhase: (phase) => up({ phase }) }));
+      if (r) {
+        setMood(r.safety ? "concerned" : r.chips.length ? "happy" : "idle");
+        kinReact(r.safety ? "sad" : r.chips.length ? "success" : "oops");
+      }
+      setTimeout(() => setMood("idle"), 3500);
+    } catch (e) {
+      console.error(e);
+      setMood("concerned");
+    } finally {
+      if (photoRef.current) photoRef.current.value = "";
     }
   };
 
@@ -390,6 +413,17 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
           onScan={() => setScanning(true)}
           onAsk={(q) => send(q)}
         />
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => sendPhotoFile(e.target.files?.[0])} />
+        <button
+          type="button"
+          onClick={() => photoRef.current?.click()}
+          disabled={!!busy}
+          aria-label="Send a photo"
+          title="Send a photo: a label, meter, meal, drink or appointment card"
+          className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bg-soft text-ink-soft hover:text-ink disabled:opacity-40"
+        >
+          <ImagePlus size={20} />
+        </button>
         <label htmlFor="kin-input" className="sr-only">Message Kin</label>
         <textarea
           id="kin-input"
@@ -472,6 +506,8 @@ function Bubble({ m, onEdit, busy }: { m: Message; onEdit: (m: Message, text: st
         </span>
       )}
       <div className={cn("flex max-w-[80%] flex-col", user && "items-end", editing && "w-full max-w-[600px]")}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {m.image && <img src={m.image} alt="Photo you sent" className={cn("mb-1.5 max-h-[220px] max-w-[240px] rounded-[18px] object-cover ring-1 ring-line", user && "rounded-tr-[6px]")} />}
         {editing ? (
           <div className="w-full rounded-[20px] bg-bg-soft p-3 ring-1 ring-ink/10">
             <textarea
@@ -504,7 +540,7 @@ function Bubble({ m, onEdit, busy }: { m: Message; onEdit: (m: Message, text: st
               </button>
             </div>
           </div>
-        ) : (
+        ) : m.image && !m.text ? null : (
           <div
             className={cn(
               "rounded-[20px] px-4 py-2.5 text-[15.5px] leading-[1.45] whitespace-pre-wrap",

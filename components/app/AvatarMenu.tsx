@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Brain, ChevronRight, Map, Settings, Sparkles, UserRound } from "lucide-react";
 import type { Profile } from "@/lib/types";
-import { MayaAvatar, InitialAvatar } from "@/components/art/Avatar";
+import { DemoAvatar, hasDemoFace, InitialAvatar } from "@/components/art/Avatar";
 import { startTour } from "./Tour";
 import { DEMOS, seedDemo } from "@/lib/demo";
 import type { Nav } from "./nav";
@@ -50,7 +50,7 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
         className="relative block rounded-full"
       >
         <motion.span className="block rounded-full" animate={{ boxShadow: open ? "0 0 0 4px rgba(77,172,255,0.35)" : "0 0 0 0px rgba(77,172,255,0)" }} transition={{ duration: 0.2 }}>
-          {profile?.isDemo && profile?.name === "Maya" ? <MayaAvatar size={44} /> : <InitialAvatar name={first} size={44} />}
+          {profile?.isDemo && hasDemoFace(profile.name) ? <DemoAvatar name={profile.name} size={44} /> : <InitialAvatar name={first} size={44} />}
         </motion.span>
       </motion.button>
       <AnimatePresence>
@@ -65,7 +65,7 @@ export function AvatarMenu({ profile, nav }: { profile: Profile | null | undefin
             className="absolute top-[calc(100%+10px)] right-0 z-40 w-[290px] rounded-[22px] border border-line bg-white p-2 shadow-[0_16px_44px_-14px_rgba(0,0,0,0.3)]"
           >
             <div className="flex items-center gap-3 px-3 pt-2 pb-3">
-              {profile?.isDemo && profile?.name === "Maya" ? <MayaAvatar size={48} /> : <InitialAvatar name={first} size={48} />}
+              {profile?.isDemo && hasDemoFace(profile.name) ? <DemoAvatar name={profile.name} size={48} /> : <InitialAvatar name={first} size={48} />}
               <div className="min-w-0">
                 <p className="truncate font-display text-[17px] font-semibold">{profile?.name ?? "You"}</p>
                 <p className="text-[12.5px] text-ink-soft">
