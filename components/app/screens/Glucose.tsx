@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useNow, useProfile } from "@/lib/hooks";
-import { DAY, fmtTime, relDay } from "@/lib/time";
+import { DAY, fmtTime, relDay, startOfDay } from "@/lib/time";
 import type { LogEntry } from "@/lib/types";
 import { glucoseStatsFrom } from "@/lib/stats";
 import { band, bandLabel, bandTone, fromMgdl, toMgdl, unitLabel } from "@/lib/units";
@@ -44,7 +44,12 @@ export function Glucose({ onBack }: { onBack: () => void }) {
   const W = 640, H = 220, PL = 40, PR = 20, PT = 10, PB = 22;
   const yMax = Math.max(250, ...logs.map((l) => l.value!)) + 10;
   const yMin = Math.min(50, ...logs.map((l) => l.value!)) - 5;
-  const x = (t: number) => PL + ((t - since) / (days * DAY)) * (W - PL - PR);
+  // start the axis at the first reading when there's less history than the range (no empty left side)
+  const start = logs.length ? Math.max(since, startOfDay(logs[0].at)) : since;
+  const span = Math.max(DAY, now - start);
+  const spanDays = Math.ceil(span / DAY);
+  const tickStep = spanDays <= 8 ? 1 : spanDays <= 16 ? 2 : 5;
+  const x = (t: number) => PL + ((t - start) / span) * (W - PL - PR);
   const y = (v: number) => PT + (1 - (v - yMin) / (yMax - yMin)) * (H - PT - PB);
   const pts = logs.map((l) => [x(l.at), y(l.value!)] as const);
   const path = smooth(pts);
@@ -99,8 +104,8 @@ export function Glucose({ onBack }: { onBack: () => void }) {
                   <text x={PL - 6} y={y(v)} dy="0.35em" textAnchor="end" fontSize={11} fill="#8b8986">{fromMgdl(v, units)}</text>
                 </g>
               ))}
-              {Array.from({ length: days + 1 }, (_, i) => i).filter((i) => i % (days === 7 ? 1 : days === 14 ? 2 : 5) === 0).map((i) => {
-                const t = since + i * DAY;
+              {Array.from({ length: spanDays + 1 }, (_, i) => i).filter((i) => i % tickStep === 0 && start + i * DAY <= now).map((i) => {
+                const t = start + i * DAY;
                 return <text key={i} x={x(t)} y={H - 4} textAnchor="middle" fontSize={10.5} fill="#8b8986">{new Date(t).toLocaleDateString([], { month: "numeric", day: "numeric" })}</text>;
               })}
               <motion.path key={`a${days}`} d={area} fill="url(#g-area)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />
