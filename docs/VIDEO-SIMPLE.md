@@ -1,6 +1,6 @@
 # Kin demo video: the simple plan (about 2:50)
 
-One take per step is fine. Talk while you click, in your own words; the lines below are a guide, not a script to read. Pause for 2 seconds between steps so the cuts are easy. About 470 spoken words, about 3:00 at a normal pace. Record each step as its own clip; I'll trim pauses and speed up waits and typing in the edit.
+One take per step is fine. Talk while you click, in your own words; the lines below are a guide, not a script to read. Pause for 2 seconds between steps so the cuts are easy. About 516 spoken words, about 3:20 at a normal pace. Record each step as its own clip; I'll trim pauses and speed up waits and typing in the edit.
 
 ## Before you hit record
 1. Open Chrome and go to **kin.kopontech.com/app/?demo=maya**. It loads a fresh month of Maya's data.
