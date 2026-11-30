@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { runJob, useJob } from "@/lib/jobs";
 import { sendMessage, sendPhoto, maybeProactive } from "@/lib/assistant";
 import { toJpeg } from "@/lib/vision";
+import { typed } from "@/lib/typewriter";
 import { aiAvailability, noDashes } from "@/lib/ai";
 import { LOW_ALERT, urgentAlert } from "@/lib/safety";
 import type { Message } from "@/lib/types";
@@ -373,7 +374,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         {rows.map(({ m, chips, showDay }) => (
           <div key={m.id}>
             {showDay && <p className="my-2 text-center text-[12px] font-medium text-ink-soft">{relDay(m.at)}</p>}
-            <Bubble fresh={m.at > openedAt - 2000}
+            <Bubble fresh={m.at > openedAt - 2000 && !(m.role === "kin" && m.steps?.length)}
               m={m}
               busy={!!busy}
               onEdit={async (x, text) => {
@@ -397,7 +398,7 @@ export function Chat({ pending, onPendingUsed, nav }: { pending?: string | null;
         ))}
         <AnimatePresence>
           {busy && (
-            <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-end gap-2">
+            <motion.div key="busy" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0 } }} className="flex items-end gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5f2ff]"><KinMark size={17} /></span>
               <div className="max-w-[80%] rounded-[20px] rounded-bl-[6px] bg-bg-soft px-4 py-2.5 text-[15.5px] leading-[1.45]">
                 <WorkingSteps steps={(job?.partial as string[] | undefined) ?? []} startedAt={job?.startedAt ?? 0} draft={draft} />
@@ -715,7 +716,8 @@ function WorkingSteps({ steps, startedAt, draft }: { steps: string[]; startedAt:
   const word = WORKING[Math.floor(elapsed / 2400) % WORKING.length];
   const secs = Math.floor(elapsed / 1000);
 
-  // once the reply streams (and the steps have played out) they fold into one line above it
+  // once the reply streams (and the steps have played out) they fold into one line above it,
+  // and the text types itself out at a steady pace, catching up on long replies
   if (draft && caughtUp)
     return (
       <>
@@ -723,7 +725,7 @@ function WorkingSteps({ steps, startedAt, draft }: { steps: string[]; startedAt:
           <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-green text-white"><Check size={9} strokeWidth={3.5} /></span>
           {all.length} steps · {secs}s
         </p>
-        <span className="whitespace-pre-wrap">{draft}</span>
+        <Typewriter text={draft} />
       </>
     );
 
@@ -766,6 +768,40 @@ function WorkingSteps({ steps, startedAt, draft }: { steps: string[]; startedAt:
       })}
       {secs >= 4 && <p className="pl-6 text-[11.5px] text-ink-soft tabular-nums">{secs}s</p>}
     </div>
+  );
+}
+
+/** Reveals streamed text a few characters at a time (about 90 per second, faster when far behind),
+ *  with a soft caret while it types. Reports progress so the turn saves only after it finishes. */
+function Typewriter({ text }: { text: string }) {
+  const [n, setN] = useState(0);
+  const target = useRef(text);
+  useEffect(() => {
+    target.current = text;
+  }, [text]);
+  useEffect(() => {
+    typed.mounted = true;
+    typed.len = 0;
+    const id = setInterval(() => {
+      setN((cur) => {
+        const left = target.current.length - cur;
+        if (left <= 0) return cur;
+        const next = Math.min(target.current.length, cur + Math.max(3, Math.ceil(left / 18)));
+        typed.len = next;
+        return next;
+      });
+    }, 33);
+    return () => {
+      clearInterval(id);
+      typed.mounted = false;
+    };
+  }, []);
+  const done = n >= text.length;
+  return (
+    <span className="whitespace-pre-wrap">
+      {noDashes(text.slice(0, n))}
+      {!done && <span className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] animate-pulse rounded-full bg-blue" />}
+    </span>
   );
 }
 

@@ -7,7 +7,8 @@ import {
 } from "./extract";
 import { applyExtraction, markMemoriesUsed, upsertMemory } from "./memory";
 import { buildContext, KIN_PERSONA } from "./context";
-import { generateText, generateJSON, analyzeImage, NoAIError } from "./ai";
+import { generateText, generateJSON, analyzeImage, noDashes, NoAIError } from "./ai";
+import { waitTyped } from "./typewriter";
 import { normalizeVision, visionPrompt, visionToExtraction } from "./vision";
 import { getActiveThread } from "./chat";
 import { ruleReply, ruleBriefing } from "./rules";
@@ -113,9 +114,13 @@ export async function sendMessage(
     }
   }
   const reply: Message = { role: "kin", text: replyText, at: Date.now(), source, ms, chips, safety: safety?.level, thread, steps: [...steps] };
-  // let the step list finish playing before the reply replaces it (a burst of instant checks looks broken)
+  // let the step list play out and the typing effect reach the end before the saved reply takes over
   const minShow = steps.length * 520 + 300 - (Date.now() - now);
   if (minShow > 0 && !safety) await new Promise((r) => setTimeout(r, minShow));
+  if (!safety) {
+    hooks.onDraft?.(noDashes(replyText));
+    await waitTyped(noDashes(replyText).length);
+  }
   reply.id = await db.messages.add(reply);
   return { reply, chips, safety };
 }
