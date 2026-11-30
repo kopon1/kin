@@ -13,8 +13,6 @@ import { PillLink } from "@/components/ui/Button";
 import { Kin } from "@/components/kin/Kin";
 import { HeartBuddy, PillBuddy, CalendarBuddy, Standalone } from "@/components/art/Companions";
 
-import { WhyHelps } from "./WhyHelps";
-
 gsap.registerPlugin(useGSAP);
 
 const SRC = {
@@ -277,9 +275,9 @@ function Matters() {
         </Reveal>
         <Reveal className="space-y-3" stagger={0.1}>
           {[
-            { icon: <ShieldCheck size={18} />, t: "Calm help in a low", s: "Clear steps on screen the moment a reading drops, then a check-in 15 minutes later." },
-            { icon: <Stethoscope size={18} />, t: "Better visits", s: "Your doctor sees a month of readings, meds and symptoms on one page." },
-            { icon: <CloudOff size={18} />, t: "Works anywhere", s: "Thinks on your device with Gemini Nano, even without a signal." },
+            { icon: <ShieldCheck size={18} />, t: "Safety never depends on AI", s: "Lows and urgent highs always show fixed, pre-written steps." },
+            { icon: <Stethoscope size={18} />, t: "Never diagnoses, never changes doses", s: "Dose questions go to your care team, every time." },
+            { icon: <CloudOff size={18} />, t: "Private by default", s: "Thinks on your device with Gemini Nano." },
           ].map((x) => (
             <div key={x.t} data-reveal className="flex items-start gap-4 rounded-[24px] bg-white p-5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green text-white">{x.icon}</span>
@@ -332,7 +330,6 @@ export function WhyPage() {
       <Scale />
       <Hours />
       <Pairs />
-      <WhyHelps />
       <Matters />
       <Cta />
     </>
