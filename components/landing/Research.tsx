@@ -40,7 +40,7 @@ function Cite({ ids }: { ids: number[] }) {
   );
 }
 
-function Figure({ id, n, eyebrow, title, children, refs, note, aside }: { id: string; n: number; eyebrow: string; title: string; children: React.ReactNode; refs: number[]; note?: string; aside?: { big: string; text: string; tone?: "blue" | "orange" } }) {
+function Figure({ id, n, eyebrow, title, children, refs, note, aside }: { id: string; n: number; eyebrow: string; title: string; children: React.ReactNode; refs: number[]; note?: string; aside?: { big: string; text: string; tone?: "blue" | "orange"; wide?: boolean } }) {
   return (
     <motion.figure
       id={id}
@@ -54,7 +54,7 @@ function Figure({ id, n, eyebrow, title, children, refs, note, aside }: { id: st
       <h2 className="mt-3 max-w-[780px] font-display text-[30px] leading-[1.1] font-semibold tracking-[-0.03em] text-[#121212] md:text-[40px]">{title}</h2>
       {aside ? (
         <div className="mt-8 grid items-end gap-8 md:grid-cols-[1fr_300px] md:gap-12">
-          <div className="flex justify-center md:justify-start md:pl-6">{children}</div>
+          <div className={aside.wide ? "min-w-0" : "flex justify-center md:justify-start md:pl-6"}>{children}</div>
           <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", damping: 20, stiffness: 300 }} className="rounded-[24px] bg-white p-7">
             <p className={`font-display text-[56px] leading-none font-semibold tracking-[-0.04em] ${aside.tone === "orange" ? "text-orange-ink" : "text-blue-ink"}`}>{aside.big}</p>
             <p className="mt-3 text-[16px] leading-[1.5] text-ink-body">{aside.text}</p>
@@ -306,7 +306,7 @@ export function Research() {
           <GrowthChart />
         </Figure>
 
-        <Figure id="undiagnosed" n={3} eyebrow="Hidden" title="More than 4 in 10 people with diabetes don't know they have it." refs={[1, 2]}>
+        <Figure id="undiagnosed" n={3} eyebrow="Hidden" title="More than 4 in 10 people with diabetes don't know they have it." refs={[1, 2]} aside={{ big: "252M", text: "adults living with diabetes without knowing it, so complications can build for years before anyone looks.", tone: "orange", wide: true }}>
           <SplitBar part={43} partLabel="Undiagnosed" restLabel="Diagnosed" detail={["252 million adults", "337 million adults"]} />
         </Figure>
 
@@ -341,7 +341,7 @@ export function Research() {
           />
         </Figure>
 
-        <Figure id="alone" n={7} eyebrow="Time" title="About 2 hours a year with a care team. 8,758 hours on your own." refs={[]} note="Kin's illustration: four check-ups of about 30 minutes each, against the 8,760 hours in a year. Drawn to scale.">
+        <Figure id="alone" n={7} eyebrow="Time" title="About 2 hours a year with a care team. 8,758 hours on your own." refs={[]} note="Kin's illustration: four check-ups of about 30 minutes each, against the 8,760 hours in a year. Drawn to scale." aside={{ big: "99.98%", text: "of the year is lived between appointments. That is where Kin works.", tone: "orange", wide: true }}>
           <Rows
             max={8760}
             items={[
