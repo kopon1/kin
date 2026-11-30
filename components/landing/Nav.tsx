@@ -9,6 +9,7 @@ export const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || "https://github.
 
 const links = [
   { href: "/why/", label: "Why Kin" },
+  { href: "/research/", label: "Research" },
   { href: "/#features", label: "Features" },
   { href: "/#how", label: "How it works" },
   { href: "/#privacy", label: "Privacy" },

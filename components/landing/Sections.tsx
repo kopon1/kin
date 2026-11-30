@@ -307,7 +307,7 @@ export function Footer() {
           <p className="mt-2 text-[13px] text-ink-soft">Built for #BuildHybridAI 2026. Apache-2.0 licensed.</p>
         </div>
         {[
-          ["Product", [["Open Kin", "/app/"], ["Try the demo", "/app/?demo=1"], ["Why Kin", "/why/"], ["Features", "/#features"], ["Privacy", "/#privacy"]]],
+          ["Product", [["Open Kin", "/app/"], ["Try the demo", "/app/?demo=1"], ["Why Kin", "/why/"], ["Research", "/research/"], ["Features", "/#features"], ["Privacy", "/#privacy"]]],
           ["Build", [["How it works", "/#how"], ["GitHub", GITHUB_URL], ["Meet the mascot", "/mascot/"], ["Styleguide", "/styleguide/"]]],
           ["Legal", [["Apache-2.0 License", GITHUB_URL + "/blob/main/LICENSE"], ["Not medical advice", "/why/"]]],
         ].map(([h, ls]) => (

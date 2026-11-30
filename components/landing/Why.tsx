@@ -308,7 +308,7 @@ function Cta() {
           <PillLink href="/" variant="soft">Back to Kin</PillLink>
         </div>
         <div data-reveal className="mx-auto mt-16 max-w-[640px] text-left text-[13px] leading-[1.6] text-ink-soft">
-          <p className="font-semibold text-ink">Sources</p>
+          <p className="font-semibold text-ink">Sources · <a href="/research/" className="underline underline-offset-2 hover:text-ink">see the charts</a></p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li><a className="underline underline-offset-2 hover:text-ink" href={SRC.idf} target="_blank" rel="noreferrer">IDF Diabetes Atlas, 11th edition (2025)</a>: prevalence, 2050 projection, undiagnosed and income-level figures. See also the <a className="underline underline-offset-2 hover:text-ink" href={SRC.idfNews} target="_blank" rel="noreferrer">IDF announcement</a>.</li>
             <li><a className="underline underline-offset-2 hover:text-ink" href={SRC.who} target="_blank" rel="noreferrer">WHO diabetes fact sheet</a>: type 2 share and complications.</li>
