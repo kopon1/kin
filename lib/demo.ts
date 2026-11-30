@@ -1,5 +1,7 @@
-/* Demo patient "Maya": clearly labeled, fictional. Two weeks of realistic data. */
+/* Demo patients: clearly labeled, fictional. Maya is the everyday case; Daniel (struggling) and
+ * Rosa (thriving) live in ./demoPatients and show the other ends of the app. */
 import { db, resetAll, patchSettings } from "./db";
+import { seedDaniel, seedRosa } from "./demoPatients";
 import type { Appointment, Checkin, LogEntry, Memory, Message, Nudge } from "./types";
 import { DAY, atTime, dayKey, startOfDay, HOUR, MIN } from "./time";
 
@@ -20,13 +22,21 @@ const DINNERS = ["Grilled fish and greens", "Chicken stir-fry", "Pasta with toma
 
 // Concurrent calls (React StrictMode runs effects twice, double clicks) share one run,
 // otherwise two interleaved seeds produce duplicate meds and logs.
+export type DemoId = "maya" | "daniel" | "rosa";
+export const DEMOS: { id: DemoId; name: string; tag: string; blurb: string }[] = [
+  { id: "maya", name: "Maya", tag: "Steady", blurb: "Type 2 on metformin. Mostly in range, a few rushed-morning lows, walks help." },
+  { id: "daniel", name: "Daniel", tag: "Struggling", blurb: "Type 2, long shifts. Missed doses, highs over 300, lows from skipped lunches." },
+  { id: "rosa", name: "Rosa", tag: "Thriving", blurb: "Type 1 on insulin, mmol/L. 30-day streak, about 95% in range, training for a 10K." },
+];
+export const isDemoId = (v: string | null): v is DemoId => v === "maya" || v === "daniel" || v === "rosa";
+
 let seeding: Promise<void> | null = null;
-export function seedDemo(): Promise<void> {
-  if (!seeding) seeding = runSeed().finally(() => (seeding = null));
+export function seedDemo(id: DemoId = "maya"): Promise<void> {
+  if (!seeding) seeding = (id === "daniel" ? seedDaniel() : id === "rosa" ? seedRosa() : seedMaya()).finally(() => (seeding = null));
   return seeding;
 }
 
-async function runSeed() {
+async function seedMaya() {
   await resetAll();
   await patchSettings({ demoDay: dayKey() });
   const r = rng(11);

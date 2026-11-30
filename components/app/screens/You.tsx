@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Bell, Brain, ChevronRight, Cpu, Download, FileText, HeartPulse, ListChecks, Lock, RotateCcw, Upload, UserRound, Sparkles } from "lucide-react";
 import { db, exportAll, importAll, patchSettings, resetAll } from "@/lib/db";
-import { seedDemo } from "@/lib/demo";
+import { seedDemo, DEMOS } from "@/lib/demo";
 import { aiAvailability, deviceHint, firebaseConfigured, initializeDeviceModel, isBrave } from "@/lib/ai";
 import { suggestReminders } from "@/lib/reminders";
 import { useProfile, useSettings } from "@/lib/hooks";
@@ -77,7 +77,7 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
       <ScreenHeader title="You" />
       <div className="space-y-5 px-4">
         <button onClick={() => setEditProfile(true)} className="press flex w-full items-center gap-4 rounded-[28px] bg-bg-soft p-4 text-left">
-          {profile.isDemo ? <MayaAvatar size={56} /> : <InitialAvatar name={profile.name} size={56} />}
+          {profile.isDemo && profile.name === "Maya" ? <MayaAvatar size={56} /> : <InitialAvatar name={profile.name} size={56} />}
           <div className="flex-1">
             <p className="font-display text-[20px] font-semibold">{profile.name}{profile.isDemo && <span className="ml-2 align-middle text-[12px] font-medium text-ink-soft">demo patient</span>}</p>
             <p className="text-[13px] text-ink-soft">
@@ -232,14 +232,17 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
             }}
           />
           <Row icon={<IconCircle tone="soft" size={34}><Upload size={16} /></IconCircle>} title="Import data" sub="Replace with a Kin export" onClick={() => fileRef.current?.click()} />
-          <Row
-            icon={<IconCircle tone="soft" size={34}><UserRound size={16} /></IconCircle>}
-            title="Load demo patient"
-            sub="Replace your data with Maya's two weeks"
-            onClick={async () => {
-              if (confirm("Replace all data on this device with the demo patient Maya?")) await seedDemo();
-            }}
-          />
+          {DEMOS.map((p) => (
+            <Row
+              key={p.id}
+              icon={<IconCircle tone={p.id === "daniel" ? "orange" : p.id === "rosa" ? "green" : "soft"} size={34}><UserRound size={16} /></IconCircle>}
+              title={`Demo patient: ${p.name} · ${p.tag}`}
+              sub={p.blurb}
+              onClick={async () => {
+                if (confirm(`Replace all data on this device with the demo patient ${p.name}?`)) await seedDemo(p.id);
+              }}
+            />
+          ))}
           <Row
             icon={<IconCircle tone="orange" size={34}><RotateCcw size={16} /></IconCircle>}
             title="Reset all data"

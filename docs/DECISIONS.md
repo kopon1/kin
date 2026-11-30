@@ -50,3 +50,7 @@ Format: what was decided, why, and the alternative.
 
 ## D13: Web-first /app layout, phone frame is an optional preview
 On desktop, `/app` is a real web app: a sidebar (main nav and shortcuts), a wide two-column Home, centred screens and centred dialogs. "Phone preview" in the sidebar switches to the framed iPhone view. The choice is saved in localStorage (`kin-view`) and can be forced with `?view=phone`. Phones always get the native tab-bar layout. Screens adapt with Tailwind container queries (`@container` on the content column), so the same screen code renders correctly in the phone frame and the wide layout.
+
+## Three demo patients (2026-11-30)
+- Maya (steady, unchanged), Daniel (struggling: ~39% in range, missed evening metformin, two readings over 300, glipizide lows on skipped lunches, doctor visit tomorrow), Rosa (thriving: type 1, mmol/L, 30-day insulin streak, ~97% in range, one handled exercise low). Each one shows a different side of the app: safety cards and doctor prep for Daniel; units, streaks and celebration for Rosa.
+- Code: `lib/demoPatients.ts`; `seedDemo(id)` in `lib/demo.ts`. Loaded from You → Your data, onboarding ("or see Daniel · Rosa"), `/debug`, and `/app/?demo=maya|daniel|rosa` (`?demo=1` still means Maya). The Maya avatar is shown only for Maya; the others get initials.

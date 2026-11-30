@@ -121,7 +121,7 @@ export function Home({ nav }: { nav: Nav }) {
         </div>
       </motion.header>
       {profile?.isDemo && (
-        <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: Maya is fictional. Her data lives only in this browser.</p>
+        <p className="-mt-1 px-1 text-[12px] text-ink-soft @3xl:col-span-2 @3xl:-mt-3">Demo patient: {profile.name} is fictional. This data lives only in this browser.</p>
       )}
 
       {recentLow && <div className="@3xl:col-span-2"><SafetyCard alert={LOW_ALERT} /></div>}

@@ -53,3 +53,6 @@
 - Test with a real Firebase project and Gemini Nano (TODO-FOR-ME #1 to #3).
 - Optional: swap the flat emoji placeholders for Fluent Emoji 3D once added to `public/emoji/`.
 - Optional: record a screen capture of the landing animations and compare frame timing with family.co (reanimate skill).
+
+## Demo patients ✅ (2026-11-30)
+- Added Daniel (struggling) and Rosa (thriving) next to Maya. See DECISIONS "Three demo patients". Verified in Chrome: each seeds, Home and the briefing reflect the right patient, and Rosa shows mmol/L.

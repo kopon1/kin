@@ -55,11 +55,16 @@ export function KinApp() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get("demo") === "1") {
+    const want = q.get("demo");
+    if (want) {
       db.profile.get("me").then(async (pr) => {
-        if (!pr || (!pr.isDemo && confirm("Load the demo patient Maya? This replaces the data Kin has on this device."))) {
-          const { seedDemo } = await import("@/lib/demo");
-          await seedDemo();
+        const { seedDemo, isDemoId, DEMOS } = await import("@/lib/demo");
+        const id = isDemoId(want) ? want : "maya";
+        const name = DEMOS.find((x) => x.id === id)!.name;
+        // a named demo always switches patients; ?demo=1 keeps whichever demo is already loaded
+        const switching = pr?.isDemo && isDemoId(want) && pr.name !== name;
+        if (!pr || switching || (!pr.isDemo && confirm(`Load the demo patient ${name}? This replaces the data Kin has on this device.`))) {
+          await seedDemo(id);
         }
         window.history.replaceState(null, "", "/app/");
       });

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Field, Input } from "@/components/ui/Field";
 import { db, patchSettings } from "@/lib/db";
-import { seedDemo } from "@/lib/demo";
+import { seedDemo, DEMOS } from "@/lib/demo";
 import { initializeDeviceModel, deviceStatus } from "@/lib/ai";
 import type { DiabetesType, Med, Units } from "@/lib/types";
 import { fromMgdl, toMgdl, unitLabel } from "@/lib/units";
@@ -104,8 +104,27 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           onDone();
         }}
       >
-        {loadingDemo ? "Loading Maya…" : "Try the demo (meet Maya)"}
+        {loadingDemo ? "Loading demo…" : "Try the demo (meet Maya)"}
       </button>
+      <p className="mt-2 text-[13px] text-ink-soft">
+        or see{" "}
+        {DEMOS.filter((p) => p.id !== "maya").map((p, i) => (
+          <span key={p.id}>
+            {i > 0 && " · "}
+            <button
+              className="font-medium text-blue-ink underline-offset-4 hover:underline disabled:opacity-50"
+              disabled={loadingDemo}
+              onClick={async () => {
+                setLoadingDemo(true);
+                await seedDemo(p.id);
+                onDone();
+              }}
+            >
+              {p.name} ({p.tag.toLowerCase()})
+            </button>
+          </span>
+        ))}
+      </p>
       <p className="mt-8 max-w-[300px] text-[12px] text-ink-soft">{NOT_MEDICAL_ADVICE}</p>
     </div>,
 

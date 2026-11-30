@@ -5,7 +5,7 @@ import { db, getSettings } from "@/lib/db";
 import { aiAvailability, initializeDeviceModel } from "@/lib/ai";
 import { buildContext } from "@/lib/context";
 import { regexExtract } from "@/lib/extract";
-import { seedDemo } from "@/lib/demo";
+import { seedDemo, DEMOS } from "@/lib/demo";
 import { dueNudges, suggestReminders } from "@/lib/reminders";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -64,7 +64,9 @@ export default function Debug() {
           >
             Initialize device model
           </Button>
-          <Button size="sm" variant="soft" onClick={async () => { await seedDemo(); alert("Demo loaded"); }}>Load demo (Maya)</Button>
+          {DEMOS.map((p) => (
+            <Button key={p.id} size="sm" variant="soft" onClick={async () => { await seedDemo(p.id); alert(`Demo loaded: ${p.name}`); }}>Load {p.name} ({p.tag.toLowerCase()})</Button>
+          ))}
           {progress != null && <span className="text-small">Downloading {Math.round(progress * 100)}%</span>}
         </div>
       </Card>
