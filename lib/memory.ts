@@ -94,7 +94,10 @@ export async function applyExtraction(ex: Extraction, profile: Profile | undefin
   // new medications they told Kin about (never changes doses, just records what they said)
   for (const m of ex.newMeds ?? []) {
     const exists = await db.meds.filter((x) => x.name.toLowerCase() === m.name.toLowerCase()).first();
-    if (exists) continue;
+    if (exists) {
+      chips.push({ kind: "logged", text: `Already in your meds: ${exists.name} ${exists.dose}` });
+      continue;
+    }
     const id = await db.meds.add({ name: m.name, dose: m.dose, times: m.times, withFood: m.withFood, active: true, createdAt: now });
     for (const t of m.times) await db.reminders.add({ kind: "med", title: m.name, time: t, medId: id as number, enabled: true });
     chips.push({ kind: "scheduled", text: `Added to meds: ${m.name}${m.dose ? " " + m.dose : ""} at ${m.times.map(hm).join(" & ")}` });

@@ -5,7 +5,7 @@ One take per step is fine. Talk while you click, in your own words; the lines be
 ## Before you hit record
 1. Open Chrome and go to **kin.kopontech.com/app/?demo=maya**. It loads a fresh month of Maya's data.
 2. Check **You → On-device AI** says Ready. Close other tabs, hide the bookmarks bar, and turn notifications off.
-3. Window at 1440×900 or bigger. For step 5, open `video/demo-labels/1-empagliflozin-clear.png` on your phone or print it, or use a real pill bottle. To show Kin asking when unclear, try `2-glipizide-smudged.png` (the dose is smudged).
+3. Window at 1440×900 or bigger. For step 5, use `video/demo-labels/5-prescription-handwritten.png` (a doctor's prescription for Maya: Metformin, Empagliflozin, Atorvastatin). Kin adds the two new medicines with reminders and notices Metformin is already on her list. `4-prescription-printed.png` is the same prescription typed; `1-empagliflozin-clear.png` is a pharmacy label. To show Kin asking when unclear, try `2-glipizide-smudged.png` (the dose is smudged).
 
 ## The order
 
