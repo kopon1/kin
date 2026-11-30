@@ -214,6 +214,12 @@ export function You({ nav, onReset }: { nav: Nav; onReset: () => void }) {
               setTimeout(startTour, 450);
             }}
           />
+          <Row
+            icon={<IconCircle tone="green" size={34}><RotateCcw size={16} /></IconCircle>}
+            title="Replay onboarding"
+            sub="See the welcome screens again. Nothing you saved changes."
+            onClick={() => window.dispatchEvent(new Event("kin:replay-onboarding"))}
+          />
         </Group>
 
         <Group title="YOUR DATA">

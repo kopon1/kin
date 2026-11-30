@@ -31,8 +31,20 @@ export const DEMOS: { id: DemoId; name: string; tag: string; blurb: string }[] =
 export const isDemoId = (v: string | null): v is DemoId => v === "maya" || v === "daniel" || v === "rosa";
 
 let seeding: Promise<void> | null = null;
+/** The app listens for this to show a loading screen instead of flashing onboarding mid-reset. */
+const announce = (name: string | null) => typeof window !== "undefined" && window.dispatchEvent(new CustomEvent("kin:seeding", { detail: name }));
 export function seedDemo(id: DemoId = "maya"): Promise<void> {
-  if (!seeding) seeding = (id === "daniel" ? seedDaniel() : id === "rosa" ? seedRosa() : seedMaya()).finally(() => (seeding = null));
+  if (!seeding) {
+    announce(DEMOS.find((d) => d.id === id)!.name);
+    const started = Date.now();
+    seeding = (id === "daniel" ? seedDaniel() : id === "rosa" ? seedRosa() : seedMaya())
+      // a short minimum so the switch reads as a deliberate transition, not a flicker
+      .then(() => new Promise<void>((r) => setTimeout(r, Math.max(0, 700 - (Date.now() - started)))))
+      .finally(() => {
+        seeding = null;
+        announce(null);
+      });
+  }
   return seeding;
 }
 

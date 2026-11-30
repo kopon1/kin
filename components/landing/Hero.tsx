@@ -157,7 +157,7 @@ export function Hero() {
           <PillLink href="/app/" size="lg" icon={<span className="-ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/15"><FlatIcon name="water" size={18} /></span>}>
             Open Kin
           </PillLink>
-          <PillLink href="#video" onClick={openVideo} size="lg" variant="soft" icon={<Play size={17} fill="currentColor" />}>
+          <PillLink href="#video" onClick={openVideo("main")} size="lg" variant="soft" icon={<Play size={17} fill="currentColor" />}>
             Watch the video
           </PillLink>
         </div>

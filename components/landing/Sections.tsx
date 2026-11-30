@@ -1,5 +1,5 @@
 "use client";
-import { openVideo } from "./VideoModal";
+import { clipPoster, openVideo, type VideoId } from "./VideoModal";
 import { useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
@@ -10,7 +10,7 @@ import { Reveal, useLoopInView } from "./motion";
 import { PhoneFrame } from "./Phones";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Kin } from "@/components/kin/Kin";
-import { KinLogo, KinMark } from "@/components/kin/KinMark";
+import { KinLogo } from "@/components/kin/KinMark";
 import { Bee, Flower, Sparkle, Star, Backdrop, Dot, PALETTE } from "@/components/art/Companions";
 import { GITHUB_URL } from "./Nav";
 import { NOT_MEDICAL_ADVICE } from "@/lib/safety";
@@ -42,12 +42,15 @@ export function FeatureList() {
 }
 
 /* ── Alternating feature rows ────────────────────────────────────────── */
+const DEMO_FOR: Record<string, VideoId> = { "Private by default": "private", "How Kin remembers": "memory", "A day with Kin": "day" };
 function WatchDemo({ title }: { title: string }) {
+  const id = DEMO_FOR[title] ?? "day";
   return (
-    <a href="#video" onClick={openVideo} data-reveal className="group mt-8 inline-flex items-center gap-4 rounded-[14px] p-2 pr-6 transition-shadow duration-100 hover:shadow-[0_0_0_1px_#ECEAE6]">
+    <a href="#video" onClick={openVideo(id)} data-reveal className="group mt-8 inline-flex items-center gap-4 rounded-[14px] p-2 pr-6 transition-shadow duration-100 hover:shadow-[0_0_0_1px_#ECEAE6]">
       <span className="relative flex h-[52px] w-[84px] items-center justify-center overflow-hidden rounded-[10px] bg-[#e5f2ff]">
-        <KinMark size={26} happy />
-        <span className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-0 transition-opacity group-hover:opacity-100"><Play size={18} fill="white" className="text-white" /></span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={clipPoster(id)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+        <span className="absolute inset-0 flex items-center justify-center bg-black/15 transition-colors group-hover:bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
       </span>
       <span>
         <span className="block text-[16px] font-medium text-ink">{title}</span>

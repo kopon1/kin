@@ -111,20 +111,13 @@ export function Glucose({ onBack }: { onBack: () => void }) {
               <motion.path key={`a${days}`} d={area} fill="url(#g-area)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />
               <motion.path key={`l${days}`} d={path} fill="none" stroke="#4DACFF" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.19, 1, 0.22, 1] }} />
               {hv && <line x1={x(hv.at)} x2={x(hv.at)} y1={PT} y2={H - PB} stroke="#121212" strokeOpacity={0.15} strokeWidth={1} />}
-              {logs.map((l, i) => (
-                <motion.circle
-                  key={l.id}
-                  cx={x(l.at)}
-                  cy={y(l.value!)}
-                  r={hover === i ? 6 : days === 30 ? 2.6 : 3.4}
-                  fill={DOT[band(l.value!, lo, hi)]}
-                  stroke="#fff"
-                  strokeWidth={hover === i ? 2.5 : 1.2}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.4 + (i / logs.length) * 0.7, duration: 0.2 }}
-                />
-              ))}
+              {/* plain dots, faded in as one group: per-dot motion components made hovering lag on 30 days */}
+              <motion.g key={`d${days}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.5 }}>
+                {pts.map(([cx, cy], i) => (
+                  <circle key={logs[i].id ?? i} cx={cx} cy={cy} r={days === 30 ? 2.6 : 3.4} fill={DOT[band(logs[i].value!, lo, hi)]} stroke="#fff" strokeWidth={1.2} />
+                ))}
+              </motion.g>
+              {hv && <circle cx={x(hv.at)} cy={y(hv.value!)} r={6} fill={DOT[band(hv.value!, lo, hi)]} stroke="#fff" strokeWidth={2.5} pointerEvents="none" />}
             </svg>
             <AnimatePresence>
               {hv && (

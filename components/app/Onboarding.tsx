@@ -16,7 +16,8 @@ import { cn } from "@/lib/cn";
 
 type DraftMed = Omit<Med, "id" | "createdAt" | "active">;
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+/** `replay`: walk through it again from Settings without changing anything that's saved. */
+export function Onboarding({ onDone, replay = false }: { onDone: () => void; replay?: boolean }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [type, setType] = useState<DiabetesType>("type2");
@@ -43,6 +44,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   const finish = async () => {
+    if (replay) return onDone();
     const now = Date.now();
     await db.profile.put({
       id: "me",
@@ -315,7 +317,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </motion.div>
       </AnimatePresence>
       {step > 0 && (
-        <Button size="lg" className="mt-6 w-full" disabled={step === 1 && !name.trim()} onClick={() => (step < 3 ? setStep(step + 1) : finish())}>
+        <Button size="lg" className="mt-6 w-full" disabled={!replay && step === 1 && !name.trim()} onClick={() => (step < 3 ? setStep(step + 1) : finish())}>
           {step < 3 ? "Continue" : "Start using Kin"}
         </Button>
       )}

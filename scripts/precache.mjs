@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const OUT = "out";
-const SKIP = [/^apple_emoji\//, /^apple_memoji\//, /^iphone-frame\.png$/, /^icon\.png$/, /\.DS_Store$/, /^sw\.js$/, /\.map$/, /^404\//, /^_not-found\//, /^debug\//, /^promo\//, /^brand\//];
+const SKIP = [/^apple_emoji\//, /^apple_memoji\//, /^iphone-frame\.png$/, /^icon\.png$/, /\.DS_Store$/, /^sw\.js$/, /\.map$/, /^404\//, /^_not-found\//, /^debug\//, /^promo\//, /^brand\//, /^video\//];
 
 const files = [];
 (function walk(dir) {

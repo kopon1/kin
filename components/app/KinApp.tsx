@@ -43,6 +43,24 @@ export function KinApp() {
     return p && ["home", "calendar", "chat", "meds", "you"].includes(p) ? p : "home";
   });
   const [stack, setStack] = useState<Overlay[]>([]);
+  const [seedingName, setSeedingName] = useState<string | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  useEffect(() => {
+    const on = () => setReplaying(true);
+    window.addEventListener("kin:replay-onboarding", on);
+    return () => window.removeEventListener("kin:replay-onboarding", on);
+  }, []);
+  useEffect(() => {
+    const on = (e: Event) => {
+      setSeedingName((e as CustomEvent).detail as string | null);
+      if (!(e as CustomEvent).detail) {
+        setStack([]);
+        setTab("home");
+      }
+    };
+    window.addEventListener("kin:seeding", on);
+    return () => window.removeEventListener("kin:seeding", on);
+  }, []);
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
   const [banner, setBanner] = useState<Nudge | null>(null);
   const online = useOnline();
@@ -99,7 +117,16 @@ export function KinApp() {
   const top = stack[stack.length - 1];
 
   let body: React.ReactNode = null;
-  if (profile === LOADING) body = <div className="flex flex-1 items-center justify-center"><Kin size={90} mood="sleepy" /></div>;
+  if (seedingName)
+    body = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center" role="status" aria-live="polite">
+        <Kin size={110} mood="thinking" />
+        <p className="font-display text-[20px] font-semibold tracking-[-0.02em]">Loading {seedingName}&apos;s month…</p>
+        <p className="shimmer text-[14px] text-ink-soft">Readings, meds, visits and memories</p>
+      </div>
+    );
+  else if (replaying) body = <Onboarding replay onDone={() => { setReplaying(false); setTab("home"); }} />;
+  else if (profile === LOADING) body = <div className="flex flex-1 items-center justify-center"><Kin size={90} mood="sleepy" /></div>;
   else if (!profile?.onboarded) body = <Onboarding onDone={() => setTab("home")} />;
   else
     body = (
