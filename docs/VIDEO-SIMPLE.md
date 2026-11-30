@@ -27,6 +27,15 @@ About 260 words, so roughly 2:00 to 2:20 at a relaxed pace, which leaves room fo
 
 **Tips for time:** record each step as its own clip and let me trim the pauses. Don't wait on screen for slow replies: keep talking, or cut the wait. Typing can be sped up in the edit.
 
+## On-screen numbers for the opening (I add them as captions in the edit)
+Say step 1 as written; these appear on screen over it. They're the same figures as kin.kopontech.com/why, with sources linked there.
+
+| On screen | Source |
+|---|---|
+| **1 in 9 adults** live with diabetes | IDF Diabetes Atlas, 11th edition (2025) |
+| **~2 hours a year** with a care team. **8,758 hours** on their own. | Kin's own estimate: four check-ups a year vs. the 8,760 hours in a year |
+| **About half** of people on long-term treatment don't take it as prescribed | WHO, *Adherence to Long-Term Therapies* (2003) |
+
 ## Optional 10-second extra (only if you're under time)
 Avatar (top right) → **Rosa**. "It works in mmol/L too. Here's someone on insulin, thirty days without a missed dose."
 
