@@ -1,6 +1,6 @@
 # Kin demo video: the simple plan (about 2:50)
 
-One take per step is fine. Talk while you click, in your own words; the lines below are a guide, not a script to read. Pause for 2 seconds between steps so the cuts are easy. About 435 spoken words, roughly 2:55 at a normal pace: tight, so keep the pauses short and I'll trim the rest. Record each step as its own clip: I trim pauses and speed up waits and typing in the edit, so you don't need to rush.
+One take per step is fine. Talk while you click, in your own words; the lines below are a guide, not a script to read. Pause for 2 seconds between steps so the cuts are easy. About 480 spoken words: right at 3:00 if you talk at a normal, slightly brisk pace. Record each step as its own clip; I'll trim pauses and speed up waits and typing. If a take still runs long, first cut the Why/Research sentence in step 2 (I'll show those pages as captions instead), then step 9.
 
 ## Before you hit record
 1. Open Chrome and go to **kin.kopontech.com/app/?demo=maya**. It loads a fresh month of Maya's data.
@@ -9,23 +9,21 @@ One take per step is fine. Talk while you click, in your own words; the lines be
 
 ## The order
 
-Each line ends with a bridge into the next step, so it plays as one story instead of separate clips. Say it in your own words; keep the bridges.
+Each line ends with a bridge into the next step, so it plays as one story. Say it in your own words; keep the bridges.
 
-| # | Time | What to click | What to say |
-|---|---|---|---|
-| 0 | 0:00 | Your face | "Hi, my name is Justin. I'm going to show you a quick demo of Kin, the app I'm submitting to the #BuildHybridAI hackathon with Firebase AI Logic." |
-| 1 | 0:08 | Your face, or the landing page | "Living with diabetes means hundreds of small decisions every single day. What did I eat, did I take my metformin, why was my sugar high. A lot of people don't have the luxury of a nurse, or a family member looking after them. Most of them carry it all alone, and manage every bit of it by themselves. That's why I built Kin." |
-| 2 | 0:25 | Landing page → **Open Kin** | "Kin is an AI companion that remembers your health for you. It pairs today's AI with a memory system, so it actually knows you. It runs on Firebase AI Logic: Gemini Nano right here on my laptop, and Gemini in the cloud when it helps. Here's a day with it, starting with the morning." |
-| 3 | 0:45 | **Home** | "Every morning Kin writes my briefing from what it knows about me: my time in range, my estimated A1C, and the meds still left today. So when I've just had breakfast, I simply tell it." |
-| 4 | 1:00 | **Ask Kin** → *"142 after breakfast, took my metformin"* | "No forms. I tell Kin what happened, the way I'd text a friend. You can see it working through the steps: it logs my reading, ticks off my dose, and answers me. And when something new comes in, like a prescription from my doctor, it's just as easy." |
-| 5 | 1:20 | Photo button, or drag in `video/demo-labels/5-prescription-handwritten.png` | "I take a photo of it. Kin reads each medicine, the dose and how often to take it, and sets up my reminders at the right times. If anything's unclear, it asks, and it even noticed metformin is already on my list. All of this goes into Kin's memory, and that memory is what makes it different." |
-| 6 | 1:40 | **New chat** → *"What usually spikes my sugar?"* → **What Kin remembers** | "Even in a brand-new chat, it remembers what I told it weeks ago: rice and white bread push my afternoon numbers up. And I can see and edit everything it knows. But it isn't only there for the good days." |
-| 7 | 1:58 | *"I'm at 64 and shaky"* | "When I go low, Kin shows me exactly what to do, right away, step by step, and checks in with me again in fifteen minutes. And when lows like this keep happening, that's something to take to my doctor." |
-| 8 | 2:15 | **Calendar → Dr. Okafor → Prep with Kin → Doctor summary → Regenerate** | "So when I go, I already have everything I need. Kin prepares my questions and writes a one-page summary of my readings, lows, missed doses and symptoms. I can share it or print it and hand it over, so those fifteen minutes actually count. And it keeps working wherever I am." |
-| 9 | 2:38 | Wi-Fi off → *"took my evening metformin"* | "Even with no signal, Gemini Nano on my device keeps Kin going. So nobody has to carry it alone." |
-| 10 | 2:50 | **Home → Kin's world** | "Kin. Your diabetes, remembered." |
-
-The calendar step ("My A1C lab is next Tuesday at 8am") is gone to make room for the bridges; add it back after step 5 only if you're under time.
+| # | What to click | What to say |
+|---|---|---|
+| 0 | Your face | "Hi, my name is Justin. I'm going to show you a quick demo of Kin, the app I'm submitting to the #BuildHybridAI hackathon with Firebase AI Logic." |
+| 1 | Your face, or the landing page | "Living with diabetes means hundreds of small decisions every single day. You have to keep track of your food, your medications, your water, and your appointments with your doctor. And a lot of people don't have the luxury of a nurse or a family member looking after them. Most of them carry it all alone. So I built this as a solution to that problem." |
+| 2 | Landing page → quick scroll of **Why Kin** and **Research** → **Open Kin** | "It's an AI companion that remembers your health for you. Today's AI is already smart, and I paired it with a memory system, so it really knows you. None of this would be possible without Firebase AI Logic, with Gemini Nano running on my device and Gemini in the cloud. The site also has a Why page and a Research page with the research behind it. Now, here's the app itself." |
+| 3 | **Home** (point at each card as you name it) | "Here's the dashboard. This is my morning briefing, written from what Kin knows about me. Here's my latest glucose and how much of my week I've stayed in range, my water for today, my next doctor's visit, and the medications I still need to take. So let's try the chat." |
+| 4 | **Ask Kin** → *"Hey Kin, just had oatmeal for breakfast. My sugar was 142 about an hour after, and I took my metformin."* | "I just talk to it like a friend. No long forms. It logs my reading and my meal, ticks off my dose, and answers me. And it isn't just text. Kin can also see." |
+| 5 | Photo button → drag in `video/demo-labels/5-prescription-handwritten.png` | "Let's send Gemini a photo of an example prescription. Kin reads each medicine, the dose and how often to take it, and sets up my reminders at the right times. If anything's unclear, it asks, and it even noticed metformin is already on my list. All of this goes into Kin's memory. So let's test that memory." |
+| 6 | **New chat** → *"When should I take the new medicines from my prescription?"* → then **What Kin remembers** | "This is a brand-new conversation, and as you can see, it remembered: the empagliflozin in the morning and the atorvastatin at bedtime. And this is what that memory looks like: Kin's second brain. But it's not just for everyday logging." |
+| 7 | *"I'm at 64 and shaky"* | "At the crucial moments, like when I go low, Kin doesn't just chat. It shows me exactly what to do, step by step, right away. And because lows like this keep happening, Kin suggests I bring it up with my doctor." |
+| 8 | **Calendar → Dr. Okafor → Prep with Kin → Doctor summary → Regenerate** | "So when I go, I already have everything I need. Kin has prepared my questions, and a one-page summary of my readings, my lows, missed doses and symptoms. I can share it or print it and hand it straight to my doctor. And one more thing." |
+| 9 | Turn **Wi-Fi off** → *"took my evening metformin"* | "I can turn off the internet, and Kin still works, because Gemini Nano runs right here in the browser on my laptop." |
+| 10 | **Home → Kin's world** | "So that's it. Diabetes is hard to manage, especially alone, and I believe this can really help the people struggling with it every day. Thanks for watching." |
 
 ## On-screen numbers for the opening (I add them as captions in the edit)
 Say step 1 as written; these appear on screen over it. They're the same figures as kin.kopontech.com/why, with sources linked there.

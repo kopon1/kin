@@ -83,13 +83,27 @@ export async function sendMessage(
         ? `${profile?.name ? profile.name.split(" ")[0] + ", l" : "L"}et's treat this low now. Follow the steps on the card, and tell me your number again in 15 minutes. I'm right here.`
         : `This needs your care team now. Please follow the steps on the card. I've logged everything so you can show them.`;
     replyText = fallback;
+    // repeated lows: point them to their care team, with the visit already on the calendar if there is one
+    let lowNote = "";
+    if (safety.level === "low") {
+      const lows = await db.logs.where("[type+at]").between(["glucose", now - 14 * DAY], ["glucose", now + 1]).filter((l) => (l.value ?? 999) < 70).count();
+      if (lows >= 2) {
+        const visit = await db.appointments.where("at").above(now).filter((a) => a.kind === "doctor").first();
+        lowNote = `This is your ${lows === 2 ? "second" : `${lows}th`} low in two weeks, which is worth raising with your doctor${visit ? `. I'll add it to your prep for ${visit.title.split("·")[0].trim()} on ${fmtDay(visit.at)}` : ""}.`;
+        replyText = `${fallback} ${lowNote}`;
+        if (visit) {
+          const q = "Ask about the lows I've been having";
+          if (!(visit.prep ?? []).includes(q)) await db.appointments.update(visit.id!, { prep: [...(visit.prep ?? []), q] });
+        }
+      }
+    }
     if (safety.level === "low") {
       step("Writing you a note");
       try {
         const res = await withTimeout(
           generateText({
             system: KIN_PERSONA,
-            prompt: `CONTEXT:\n${ctx.text}\n\nThey just told you: "${text}". Their glucose is LOW. A card with the standard treatment steps (15 g fast carbs, recheck in 15 minutes) is already on screen. Write 2 short, calm, warm sentences: tell them to follow the card now and send you their number in 15 minutes, and if MEMORIES or recent logs suggest why (for example a skipped meal), mention it gently. No other medical advice, no doses, no lists.`,
+            prompt: `CONTEXT:\n${ctx.text}\n\nThey just told you: "${text}". Their glucose is LOW. A card with the standard treatment steps (15 g fast carbs, recheck in 15 minutes) is already on screen. Write 2 short, calm, warm sentences: tell them to follow the card now and send you their number in 15 minutes, and if MEMORIES or recent logs suggest why (for example a skipped meal), mention it gently. No other medical advice, no doses, no lists.${lowNote ? ` Then add this, in your own words: "${lowNote}"` : ""}`,
             onChunk: (t) => {
               hooks.onPhase?.("streaming");
               hooks.onDraft?.(t);
