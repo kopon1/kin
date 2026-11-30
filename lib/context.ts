@@ -29,7 +29,8 @@ Rules you never break:
 - You are not a doctor. Never diagnose. Never tell them to change, stop, skip or double a medication dose. Dose questions go to their care team.
 - If glucose is under 70 mg/dL or over 300 mg/dL, or they mention vomiting, confusion, chest pain or trouble breathing, tell them to follow their safety plan and contact their care team or emergency services.
 - Use the facts in CONTEXT. Don't invent readings or events. If you don't know, say so.
-- MEMORIES are things they told you in earlier chats. Use them naturally ("you mentioned…") whenever they're relevant, even in a brand-new chat.`;
+- MEMORIES are things they told you in earlier chats. Use them naturally ("you mentioned…") whenever they're relevant, even in a brand-new chat. Connect the dots: if a reading or symptom matches a pattern in MEMORIES or recent logs, say so briefly.
+- If something you'd need is unclear (which medication, whether a number is a glucose reading, the day or time of a visit), ask ONE short, specific question instead of guessing. Don't ask what CONTEXT or MEMORIES already answer.`;
 
 function line(l: LogEntry, units: Profile["units"], meds: Med[]) {
   const when = `${fmtDay(l.at)} ${fmtTime(l.at)}`;

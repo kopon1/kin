@@ -13,6 +13,11 @@ export function ruleReply(text: string, ctx: KinContext, ex: Extraction, chips: 
   const t = text.toLowerCase().trim();
   const name = ctx.profile?.name ? ctx.profile.name.split(" ")[0] : "";
   const units = ctx.profile?.units ?? "mgdl";
+  // unclear? ask one short question instead of guessing
+  if (/\b(took|taken|had|missed|forgot|skipped)\b.*\b(pills?|meds|medicines?|medication|dose|tablets?|shot|injection)\b/i.test(text) && !ex.medications.length && ctx.meds.length > 1)
+    return `Which one, ${ctx.meds.map((m) => m.name).join(" or ")}? I'll mark it once I know.`;
+  if (/(^|\s)\d{2,3}(\s|$|[.,!])/.test(text) && !chips.length && !/\?/.test(text))
+    return `Is that a glucose reading? Tell me when you took it (fasting, after a meal, bedtime) and I'll log it.`;
   const lo = ctx.profile?.targetLow ?? 70;
   const hi = ctx.profile?.targetHigh ?? 180;
 

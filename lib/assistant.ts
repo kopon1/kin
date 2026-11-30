@@ -82,12 +82,20 @@ export async function sendMessage(
     hooks.onPhase?.("thinking");
     step("Writing your reply");
     try {
+      // nudge the model to ask when the message was ambiguous and nothing could be saved for it
+      const vagueMed = /\b(took|taken|had|missed|forgot|skipped)\b.*\b(my )?(pills?|meds|medicines?|medication|dose|tablets?|shot|injection)\b/i.test(text) && !ex.medications.length && meds.length > 1;
+      const bareNumber = /(^|\s)\d{2,3}(\s|$|[.,!])/.test(text) && !ex.glucose.length && !ex.waterMl && !ex.activity.length;
+      const askNote = vagueMed
+        ? `\n\nThey take ${meds.map((m) => m.name).join(" and ")}. Ask which one they mean before anything is logged.`
+        : bareNumber
+          ? "\n\nThere's a number in their message that wasn't logged. If it might be a glucose reading, ask if it is (and when it was taken)."
+          : "";
       const loggedNote = chips.length
         ? `\n\nYou just saved these from their message (mention briefly, don't repeat numbers unless useful): ${chips.map((c) => `${c.kind}: ${c.text}`).join("; ")}.`
         : "";
       const res = await generateText({
         system: KIN_PERSONA,
-        prompt: `CONTEXT:\n${ctx.text}${loggedNote}\n\nUser says: "${text}"\n\nReply as Kin:`,
+        prompt: `CONTEXT:\n${ctx.text}${loggedNote}${askNote}\n\nUser says: "${text}"\n\nReply as Kin:`,
         onChunk: (t) => {
           hooks.onPhase?.("streaming");
           hooks.onDraft?.(t);
