@@ -1,6 +1,6 @@
 /* Scan: snap a prescription, pill bottle, glucose meter, meal or appointment card and Gemini reads it
  * (multimodal through Firebase AI Logic). Nothing is saved until you confirm each item. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarPlus, Camera, Check, Droplet, GlassWater, ImageUp, Pill, RotateCcw, Utensils } from "lucide-react";
 import { analyzeImage } from "@/lib/ai";
@@ -105,8 +105,39 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }
 
+  // paste a photo straight in while the sheet is open
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
+      if (f) {
+        e.preventDefault();
+        pick(f);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+     
+  }, [open]);
+  const [over, setOver] = useState(false);
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) {
+        e.preventDefault();
+        setOver(true);
+      }
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      pick([...e.dataTransfer.files].find((f) => f.type.startsWith("image/")));
+    },
+  };
+
   return (
     <Sheet open={open} onClose={() => { onClose(); }} title="Scan with Kin">
+      <div {...dropProps} className={cn("rounded-[24px] transition-colors", over && "bg-[#f2f8ff] ring-2 ring-blue/50")}>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       {!preview ? (
         <div className="space-y-4">
@@ -115,8 +146,8 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
             className="press flex w-full flex-col items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-bg-soft px-6 py-9 text-center transition-colors hover:border-blue/50 hover:bg-[#f2f8ff]"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-btn text-white"><Camera size={24} /></span>
-            <span className="font-display text-[18px] font-semibold">Take or choose a photo</span>
-            <span className="max-w-[300px] text-[14px] text-ink-soft">Gemini reads it and Kin offers to log it. Nothing is saved until you confirm.</span>
+            <span className="font-display text-[18px] font-semibold">{over ? "Drop it here" : "Take, choose or drop a photo"}</span>
+            <span className="max-w-[300px] text-[14px] text-ink-soft">Drag a photo here or paste one. Gemini reads it and Kin offers to log it. Nothing is saved until you confirm.</span>
           </button>
           <div className="grid grid-cols-2 gap-2 text-[13.5px]">
             {[
@@ -195,6 +226,7 @@ export function ScanSheet({ open, onClose }: { open: boolean; onClose: () => voi
           )}
         </div>
       )}
+      </div>
     </Sheet>
   );
 }
