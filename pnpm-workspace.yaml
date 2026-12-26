@@ -7,3 +7,7 @@ allowBuilds:
   protobufjs: false
   sharp: false
   unrs-resolver: false
+
+# firebase still asks for an older websocket-driver with known holes
+overrides:
+  websocket-driver: ^0.8.3
